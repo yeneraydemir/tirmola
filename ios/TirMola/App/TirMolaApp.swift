@@ -12,7 +12,7 @@ struct TirMolaApp: App {
         #endif
         let account = AccountModel(base: AppModel.apiBase)
         _account = State(initialValue: account)
-        _model = State(initialValue: AppModel(account: account))
+        _model = State(initialValue: AppModel())
         DebugLog.mark("App.init bitti")
     }
 
@@ -21,6 +21,9 @@ struct TirMolaApp: App {
             RootView()
                 .environment(model)
                 .environment(account)
+                #if DEBUG
+                .task { await HeroExporter.runIfRequested(model: model) }
+                #endif
         }
     }
 }

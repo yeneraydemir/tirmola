@@ -8,7 +8,7 @@ TIR şoförleri için sade bir iPhone uygulaması: aracın ölçülerine uygun y
 
 ## Neler yapıyor
 
-- İlk açılışta kısa tanıtım, ardından üyelik; harita ve rota yalnızca üyelere açıktır
+- Harita, duraklar ve rota üyeliksiz kullanılır; üyelik yalnızca durak kaydetmek için istenir
 - Haritada gidilecek yere dokunulur, "Buraya git" denir; başlangıç şoförün konumudur.
 - Yükseklik, ağırlık, uzunluk ve tehlikeli madde (ADR) bilgisine göre rota
 - "Ücretli yollara girme" kesin kuraldır; ücretsiz yol yoksa bunu söyler
@@ -68,7 +68,7 @@ open ios/TirMola.xcodeproj
 
 Harita sunucusuna ulaşılamazsa uygulama Apple haritasını gösterir ve arka planda yeniden dener. `setup-ios.sh`, Premium özellikleri (indirilen harita) denemeniz için açık başlatır; `ios/Config/Local.xcconfig` içinden kapatabilirsiniz.
 
-`start.sh` 3000 ve 8080 portlarını yerel ağınıza açar ve bağlantı şifrelenmez. Rota ve tesis listesi üyelik ister, harita dosyası istemez. Yalnızca güvendiğiniz ağda çalıştırın.
+`start.sh` 3000 ve 8080 portlarını yerel ağınıza açar ve bağlantı şifrelenmez. Harita, duraklar ve rota girişsiz açıktır. Yalnızca güvendiğiniz ağda çalıştırın.
 
 ## Yapı
 

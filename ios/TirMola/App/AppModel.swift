@@ -27,7 +27,11 @@ final class AppModel {
     var effectiveOnline: Bool { isOnline && !simulateOffline }
 
     // Tema
+    #if DEBUG
+    var themeOverride: MapTheme? = ProcessInfo.processInfo.environment["TM_THEME"].flatMap(MapTheme.init(rawValue:))
+    #else
     var themeOverride: MapTheme?
+    #endif
     private(set) var clockTheme: MapTheme = ThemeClock.theme()
     var theme: MapTheme { themeOverride ?? clockTheme }
 
@@ -47,6 +51,7 @@ final class AppModel {
     var plan: RoutePlan?
     var isPlanning = false
     var errorMessage: String?
+    @ObservationIgnored private var planNumber = 0
 
     let offlinePack = OfflinePackManager()
     private let monitor = NWPathMonitor()
@@ -61,46 +66,62 @@ final class AppModel {
         return tileBase.appendingPathComponent(regionFile)
     }
 
-    /// Tesis listesi üyelere özeldir: oturum anahtarıyla indirilir, harita yerel dosyadan okur.
-    private(set) var facilitiesURL: URL?
+    // Duraklar: herkese açık. Son liste saklanır, internetsiz de görünür.
+    private(set) var facilities: [MapFacility] = []
+    private(set) var visibleFacilities: [MapFacility] = []
+    private(set) var categories: Set<String> = Set(FacilityCategory.order)
     private static let facilitiesFile = URL.cachesDirectory.appendingPathComponent("facilities.geojson")
-
-    @ObservationIgnored private let account: AccountModel
     @ObservationIgnored private var started = false
 
-    init(account: AccountModel) { self.account = account }
+    var isFiltering: Bool { categories.count < FacilityCategory.order.count }
+
+    func toggleCategory(_ c: String) {
+        // Hepsi açıkken bir türe dokunmak yalnızca onu gösterir; son açık tür kapatılınca hepsi geri gelir.
+        if categories.count == FacilityCategory.order.count { categories = [c] }
+        else if categories.contains(c) { categories.remove(c) } else { categories.insert(c) }
+        if categories.isEmpty { categories = Set(FacilityCategory.order) }
+        updateVisible()
+    }
+
+    private func updateVisible() { visibleFacilities = facilities.filter { categories.contains($0.category) } }
+
+    nonisolated private static func parseFacilities(_ data: Data) -> [MapFacility]? {
+        struct Collection: Decodable {
+            struct Feature: Decodable {
+                struct Geometry: Decodable { let coordinates: [Double] }
+                struct Properties: Decodable { let id: Int; let name: String?; let category: String }
+                let geometry: Geometry; let properties: Properties
+            }
+            let features: [Feature]
+        }
+        return (try? JSONDecoder().decode(Collection.self, from: data))?.features.compactMap {
+            guard $0.geometry.coordinates.count == 2 else { return nil }
+            return MapFacility(id: $0.properties.id, name: $0.properties.name, category: $0.properties.category,
+                               lon: $0.geometry.coordinates[0], lat: $0.geometry.coordinates[1])
+        }
+    }
 
     private func loadFacilities() async {
-        if FileManager.default.fileExists(atPath: Self.facilitiesFile.path) { facilitiesURL = Self.facilitiesFile }
-        while !Task.isCancelled, let token = account.token {
-            var request = URLRequest(url: apiBase.appendingPathComponent("v1/facilities.geojson"), timeoutInterval: 20)
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            if let (data, response) = try? await URLSession.shared.data(for: request) {
-                let status = (response as? HTTPURLResponse)?.statusCode
-                guard account.token == token else { return }
-                if status == 401 { account.sessionExpired(); return }
-                if status == 200, (try? data.write(to: Self.facilitiesFile, options: .atomic)) != nil {
-                    facilitiesURL = nil // aynı dosya yenilendi: harita yeniden okusun
-                    await Task.yield()
-                    facilitiesURL = Self.facilitiesFile
-                    return
-                }
+        let file = Self.facilitiesFile, url = apiBase.appendingPathComponent("v1/facilities.geojson")
+        if facilities.isEmpty, let cached = await Task.detached(operation: { (try? Data(contentsOf: file)).flatMap(Self.parseFacilities) }).value {
+            facilities = cached; updateVisible()
+        }
+        while !Task.isCancelled {
+            if let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 20)),
+               (response as? HTTPURLResponse)?.statusCode == 200,
+               let fresh = await Task.detached(operation: { () -> [MapFacility]? in
+                   guard let list = Self.parseFacilities(data) else { return nil }
+                   try? data.write(to: file, options: .atomic)
+                   return list
+               }).value {
+                if fresh != facilities { facilities = fresh; updateVisible() }
+                return
             }
             try? await Task.sleep(for: .seconds(10))
         }
     }
 
-    /// Çıkışta üyeye ait her şeyi temizler. İndirilen harita paketi kalır (kişisel değil, büyük).
-    func resetForSignOut() {
-        clearRoute()
-        manualStart = nil
-        facilitiesURL = nil
-        try? FileManager.default.removeItem(at: Self.facilitiesFile)
-        vehicle = .tir
-        avoidTolls = false
-    }
-
-    /// Üye içeri girince çağrılır: konum izni ve ağ istekleri tanıtım sırasında başlamaz.
+    /// Harita açılınca çağrılır: konum izni ve ağ istekleri tanıtım sırasında başlamaz.
     func start() async {
         async let facilities: Void = loadFacilities()
         if !started { startOnce(); started = true }
@@ -123,40 +144,85 @@ final class AppModel {
         monitor.start(queue: DispatchQueue(label: "net-monitor"))
         offlinePack.refreshLocalState(file: regionFile)
         location.start()
+        Task { // ilk konumda haritayı bir kez oraya götür
+            for _ in 0..<60 where focus == nil && !hasRoute {
+                if coveredLocation != nil { recenter(); return }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
     }
 
     // MARK: Konum ve hedef seçimi
     //
-    // Sürücü için en basit akış: başlangıç = bulunduğu yer. Haritada gideceği yere dokunur,
-    // "Buraya git" düğmesine basar. Konum yoksa (izin verilmedi, GPS yok) önce çıkış noktasına dokunur.
+    // Başlangıç = sürücünün konumu. Konum yoksa (izin yok, GPS yok, kapsam dışı) önce çıkış noktası seçilir.
 
     let location = LocationProvider()
-    /// Konum bulunamadığında elle seçilen çıkış noktası.
     var manualStart: CLLocationCoordinate2D?
-    /// Dokunulan ama henüz onaylanmamış nokta.
-    var pending: CLLocationCoordinate2D?
+    var selected: Place?
 
-    var start: CLLocationCoordinate2D? { manualStart ?? location.coordinate }
+    /// Haritanın gitmesi istenen yer; her istek yeni bir numara alır.
+    struct Focus: Equatable {
+        let number: Int; let coordinate: CLLocationCoordinate2D; let zoom: Double
+        static func == (a: Focus, b: Focus) -> Bool { a.number == b.number }
+    }
+    private(set) var focus: Focus?
+
+    /// Prototip verisi yalnızca Marmara'yı kapsar.
+    static func isCovered(_ c: CLLocationCoordinate2D) -> Bool {
+        (39.8...41.75).contains(c.latitude) && (26.0...31.0).contains(c.longitude)
+    }
+    private var coveredLocation: CLLocationCoordinate2D? { location.coordinate.flatMap { Self.isCovered($0) ? $0 : nil } }
+    var start: CLLocationCoordinate2D? { manualStart ?? coveredLocation }
+    var canRecenter: Bool { coveredLocation != nil }
     var hasRoute: Bool { plan != nil || isPlanning || errorMessage != nil }
 
-    func handleTap(at coordinate: CLLocationCoordinate2D) {
-        guard !hasRoute else { return }
-        pending = coordinate
+    var startProblem: String {
+        if location.denied { return "Konum izni kapalı. Yola çıkacağınız yere haritada dokunun." }
+        if location.coordinate != nil { return "Şimdilik yalnızca Marmara bölgesi var. Çıkış yerine haritada dokunun." }
+        if location.unavailable { return "Konumunuz alınamadı. Yola çıkacağınız yere haritada dokunun." }
+        return "Konumunuz aranıyor. İsterseniz çıkış yerine haritada dokunun."
     }
 
-    func confirmPending() {
-        guard let point = pending else { return }
-        pending = nil
-        guard let start else {
-            manualStart = point
-            return
+    func recenter() { if let c = coveredLocation { move(to: c, zoom: 11.5) } }
+    private func move(to c: CLLocationCoordinate2D, zoom: Double) { focus = Focus(number: (focus?.number ?? 0) + 1, coordinate: c, zoom: zoom) }
+
+    func straightKm(to c: CLLocationCoordinate2D) -> Double? {
+        start.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1000 }
+    }
+
+    /// "Akaryakıt · 2,6 km uzakta"; adsız durakta tür zaten başlıkta olduğu için yalnızca uzaklık.
+    func detail(of f: MapFacility?, at c: CLLocationCoordinate2D) -> String? {
+        var parts: [String] = []
+        if let f, f.name != nil { parts.append(FacilityCategory.title(f.category)) }
+        if let km = straightKm(to: c) { parts.append("\(DriverFormat.distance(km: km)) uzakta") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    func select(coordinate: CLLocationCoordinate2D) {
+        if hasRoute { if plan != nil { selected = nil }; return }
+        selected = Place(coordinate: coordinate, facility: nil)
+    }
+
+    func select(facilityID id: Int) {
+        if let f = facilities.first(where: { $0.id == id }) ?? plan?.facilities.first(where: { $0.id == id })?.asMapFacility {
+            select(facility: f, focus: false)
         }
-        from = start
-        to = point
-        Task { await planRoute() }
     }
 
-    func cancelPending() { pending = nil }
+    func select(facility: MapFacility, focus: Bool) {
+        selected = Place(coordinate: facility.coordinate, facility: facility)
+        if focus { move(to: facility.coordinate, zoom: 13) }
+    }
+
+    func confirmSelection() {
+        guard let place = selected else { return }
+        selected = nil
+        guard let start else { manualStart = place.coordinate; return }
+        from = start
+        to = place.coordinate
+        plan = nil
+        replanIfNeeded()
+    }
 
     func planRoute() async {
         guard let from, let to else { return }
@@ -165,30 +231,33 @@ final class AppModel {
             return
         }
         isPlanning = true; errorMessage = nil
+        planNumber += 1
+        let number = planNumber
         DebugLog.mark("rota isteği başladı")
         defer { DebugLog.mark("rota isteği bitti plan=\(plan != nil) hata=\(errorMessage ?? "-")") }
-        defer { isPlanning = false }
+        defer { if number == planNumber { isPlanning = false } }
         do {
-            let result = try await RouteService(base: apiBase, token: account.token).plan(
+            let result = try await RouteService(base: apiBase).plan(
                 from: from, to: to, vehicle: vehicle, avoidTolls: avoidTolls,
                 maxDistanceKm: maxDistanceKm, query: queryVariant)
-            guard account.member != nil else { return }
+            guard number == planNumber else { return } // kapatıldı ya da yenisi istendi
             plan = result
-        } catch is RouteService.Unauthorized {
-            account.sessionExpired()
         } catch let error as URLError {
+            guard number == planNumber else { return }
             errorMessage = error.code == .timedOut
                 ? "Yol hesaplaması çok uzun sürdü. Tekrar deneyin."
                 : "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin."
             plan = nil
         } catch {
+            guard number == planNumber else { return }
             errorMessage = error.localizedDescription
             plan = nil
         }
     }
 
     func clearRoute() {
-        from = nil; to = nil; plan = nil; errorMessage = nil; pending = nil
+        planNumber += 1; isPlanning = false
+        from = nil; to = nil; plan = nil; errorMessage = nil; selected = nil
     }
 
     /// Ayarlar değişince açık rotayı yeni araç bilgileriyle yeniden hesapla.

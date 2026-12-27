@@ -35,7 +35,7 @@ export async function migrate() {
 
 // Basit deneme sınırı: anahtar başına 15 dakikada en fazla `max`. Bellekte; tek sunucu için yeterli.
 const attempts = new Map<string, { count: number; until: number }>();
-function limit(key: string, max: number) {
+export function limit(key: string, max: number) {
   const now = Date.now();
   if (attempts.size > 10_000) for (const [k, v] of attempts) if (v.until < now) attempts.delete(k);
   const a = attempts.get(key);
@@ -93,4 +93,19 @@ export async function logout(req: http.IncomingMessage) {
 
 export async function deleteAccount(user: User) {
   await pool.query('DELETE FROM users WHERE id = $1', [user.id]); // oturumlar da silinir (CASCADE)
+}
+
+export async function savedFacilities(user: User) {
+  const { rows } = await pool.query(
+    `SELECT f.id::int, f.name, f.category, ST_X(f.location::geometry) AS lon, ST_Y(f.location::geometry) AS lat
+       FROM saved_facilities s JOIN facilities f ON f.id = s.facility_id
+      WHERE s.user_id = $1 ORDER BY s.saved_at DESC LIMIT 500`, [user.id]);
+  return rows;
+}
+
+export async function setSaved(user: User, facilityId: number, saved: boolean) {
+  if (!saved) { await pool.query('DELETE FROM saved_facilities WHERE user_id = $1 AND facility_id = $2', [user.id, facilityId]); return; }
+  const { rowCount } = await pool.query('SELECT 1 FROM facilities WHERE id = $1', [facilityId]);
+  if (!rowCount) throw new ApiError(404, 'Bu durak artık listede yok.');
+  await pool.query('INSERT INTO saved_facilities (user_id, facility_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [user.id, facilityId]);
 }

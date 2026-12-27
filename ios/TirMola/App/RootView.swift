@@ -1,36 +1,20 @@
 import SwiftUI
 
-/// Uygulamanın kapısı: tanıtım → üyelik → harita.
+/// Tanıtım yalnızca ilk açılışta; sonrasında harita. Üyelik burada istenmez (App Store 5.1.1(v)).
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(AccountModel.self) private var account
-    @AppStorage("onboardingDone") private var onboardingDone = false
-    @State private var startWithLogin = false
+    @AppStorage("introVersionSeen") private var introVersionSeen = 0
+    static let introVersion = 2
 
     var body: some View {
-        Group {
-            switch AppScreen.current(isMember: account.member != nil, onboardingDone: onboardingDone) {
-            case .onboarding:
-                OnboardingView { hasAccount in
-                    startWithLogin = hasAccount
-                    onboardingDone = true
-                }
-            case .membership:
-                MembershipView(isLogin: startWithLogin || account.notice != nil) { onboardingDone = false }
-            case .map:
-                // Konum izni ve ağ istekleri ancak burada, üye içerideyken başlar.
-                ContentView()
-                    .task { await account.refresh() }
-                    .task { await model.start() }
-            }
-        }
-        .animation(.easeInOut(duration: 0.35), value: account.member)
-        .animation(.easeInOut(duration: 0.35), value: onboardingDone)
-        .onChange(of: account.member) { _, member in
-            if member == nil {
-                model.resetForSignOut()
-                startWithLogin = true
-            }
+        if introVersionSeen < Self.introVersion {
+            OnboardingView { withAnimation(.easeInOut(duration: 0.4)) { introVersionSeen = Self.introVersion } }
+        } else {
+            // Konum izni ve ağ istekleri harita açılınca başlar.
+            ContentView()
+                .task { await account.refresh() }
+                .task { await model.start() }
         }
     }
 }

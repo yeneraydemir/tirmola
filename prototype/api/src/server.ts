@@ -1,4 +1,4 @@
-// Prototip API: uygulamanın rota ve tesis katmanını gerçek veriyle denemesi için. Üretim API'si değildir (rota ve tesisler yalnızca üyelere açık; genel hız sınırı ve HTTPS yok).
+// Prototip API: uygulamanın rota ve tesis katmanını gerçek veriyle denemesi için. Üretim API'si değildir (harita, duraklar ve rota girişsiz; HTTPS yok).
 import http from 'node:http';
 import * as auth from './auth.ts';
 import { config, defaultVehicle } from './config.ts';
@@ -38,10 +38,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/v1/auth/login') return send(res, 200, await auth.login(await readJson(req), ip));
     if (req.method === 'POST' && url.pathname === '/v1/auth/logout') { await auth.logout(req); return send(res, 200, { ok: true }); }
 
-    // Buradan sonrası yalnızca üyelere açık.
-    const user = await auth.requireUser(req);
-    if (req.method === 'GET' && url.pathname === '/v1/me') return send(res, 200, user);
-    if (req.method === 'DELETE' && url.pathname === '/v1/me') { await auth.deleteAccount(user); return send(res, 200, { ok: true }); }
     // Uygulamanın cihaz indeksine benzer kompakt tesis listesi (yalnızca kimlik, kategori, ad, konum).
     if (req.method === 'GET' && url.pathname === '/v1/facilities.geojson') {
       const bbox = (url.searchParams.get('bbox') ?? '26,39.8,31,41.75').split(',').map(Number);
@@ -60,6 +56,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
     if (req.method === 'POST' && url.pathname === '/v1/routes') {
+      auth.limit(`route:${ip}`, 300);
       const body = await readJson(req);
       const plan: PlanRequest = {
         from: body.from, to: body.to,
@@ -69,6 +66,17 @@ const server = http.createServer(async (req, res) => {
         query: body.query,
       };
       return send(res, 200, await planRoute(plan));
+    }
+    // Buradan sonrası hesaba bağlı özellikler. Harita, duraklar ve rota bilerek herkese açıktır
+    // (App Store 5.1.1(v): hesaba bağlı olmayan temel özellikler giriş istemez).
+    const user = await auth.requireUser(req);
+    if (req.method === 'GET' && url.pathname === '/v1/me') return send(res, 200, user);
+    if (req.method === 'DELETE' && url.pathname === '/v1/me') { await auth.deleteAccount(user); return send(res, 200, { ok: true }); }
+    if (req.method === 'GET' && url.pathname === '/v1/saved') return send(res, 200, await auth.savedFacilities(user));
+    const saved = /^\/v1\/saved\/(\d{1,15})$/.exec(url.pathname);
+    if (saved && (req.method === 'PUT' || req.method === 'DELETE')) {
+      await auth.setSaved(user, Number(saved[1]), req.method === 'PUT');
+      return send(res, 200, { ok: true });
     }
     send(res, 404, { title: 'Bulunamadı' });
   } catch (e) {

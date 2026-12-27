@@ -8,6 +8,31 @@ struct VehicleProfile: Codable, Equatable, Sendable {
     static let tir = VehicleProfile(height: 4.0, width: 2.55, length: 16.5, weight: 40, axleLoad: 11.5, hazmat: false)
 }
 
+extension VehicleProfile {
+    /// "4,0 m · 40 ton"
+    var summary: String {
+        "\(height.formatted(.number.precision(.fractionLength(1)))) m · \(weight.formatted(.number.precision(.fractionLength(0)))) ton"
+    }
+}
+
+/// Haritadaki durak.
+struct MapFacility: Codable, Identifiable, Equatable, Sendable {
+    let id: Int
+    let name: String?
+    let category: String
+    let lon: Double
+    let lat: Double
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+    var title: String { name ?? FacilityCategory.title(category) }
+}
+
+/// Haritada seçilen yer: bir durak ya da herhangi bir nokta.
+struct Place: Identifiable {
+    let coordinate: CLLocationCoordinate2D
+    let facility: MapFacility?
+    var id: String { facility.map { "f\($0.id)" } ?? "\(coordinate.latitude),\(coordinate.longitude)" }
+}
+
 struct RoutePlan: Decodable, Sendable {
     struct Route: Decodable, Sendable {
         struct Geometry: Decodable, Sendable { let coordinates: [[Double]] }
@@ -31,6 +56,7 @@ struct RoutePlan: Decodable, Sendable {
         let access: String?
 
         var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+        var asMapFacility: MapFacility { MapFacility(id: id, name: name, category: category, lon: lon, lat: lat) }
     }
     struct Restriction: Decodable, Sendable { let id: Int; let kind: String; let value: Double }
 
@@ -38,6 +64,18 @@ struct RoutePlan: Decodable, Sendable {
     let appliedRestrictions: [Restriction]
     let facilities: [Facility]
     let timings: [String: Int]
+    /// Hesaplandığı andaki varış tahmini.
+    let arrival: Date
+
+    private enum CodingKeys: String, CodingKey { case route, appliedRestrictions, facilities, timings }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        route = try c.decode(Route.self, forKey: .route)
+        appliedRestrictions = try c.decode([Restriction].self, forKey: .appliedRestrictions)
+        facilities = try c.decode([Facility].self, forKey: .facilities)
+        timings = try c.decode([String: Int].self, forKey: .timings)
+        arrival = Date().addingTimeInterval(Double(route.durationMin) * 60)
+    }
 
     /// Sürücüye gösterilecek duraklar. Kurallar (docs/PROTOTYPE.md "Sade arayüz"):
     /// - yalnızca yol üstünde ya da en fazla 3 km sapmalı tesisler (karşı yöndekiler gösterilmez),
@@ -63,7 +101,7 @@ struct Stop: Identifiable, Sendable {
         FacilityCategory.order.filter { c in facilities.contains { $0.category == c } }
     }
     var mainCategory: String { categories.first ?? facilities[0].category }
-    private var main: RoutePlan.Facility { facilities.first { $0.category == mainCategory } ?? facilities[0] }
+    var main: RoutePlan.Facility { facilities.first { $0.category == mainCategory } ?? facilities[0] }
 
     /// Ad: tesis ya da TIR parkı adı tercih edilir; ad yoksa hizmet türü.
     var title: String {
@@ -94,8 +132,6 @@ struct Stop: Identifiable, Sendable {
 /// Prototip istemci. Üretimde OpenAPI şemasından swift-openapi-generator ile üretilecek.
 struct RouteService: Sendable {
     let base: URL
-    let token: String?
-    struct Unauthorized: Error {}
 
     func plan(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, vehicle: VehicleProfile,
               avoidTolls: Bool, maxDistanceKm: Int, query: String) async throws -> RoutePlan {
@@ -106,14 +142,12 @@ struct RouteService: Sendable {
         }
         var req = URLRequest(url: base.appendingPathComponent("v1/routes"))
         req.httpMethod = "POST"
-        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONEncoder().encode(Body(
             from: Point(lat: from.latitude, lon: from.longitude), to: Point(lat: to.latitude, lon: to.longitude),
             vehicle: vehicle, avoidTolls: avoidTolls, maxDistanceKm: maxDistanceKm, query: query))
         req.timeoutInterval = 30
         let (data, res) = try await URLSession.shared.data(for: req)
-        if (res as? HTTPURLResponse)?.statusCode == 401 { throw Unauthorized() }
         guard (res as? HTTPURLResponse)?.statusCode == 200 else {
             struct Problem: Decodable { let title: String; let detail: String? }
             let p = try? JSONDecoder().decode(Problem.self, from: data)
@@ -162,6 +196,11 @@ enum DriverFormat {
         if km < 0.2 { return "Başlangıçta" }
         if km < 1 { return "\(Int((km * 10).rounded()) * 100) m sonra" }
         return "\(Int(km.rounded())) km sonra"
+    }
+
+    /// Liste için kısa: "600 m", "12 km"
+    static func aheadShort(km: Double) -> String {
+        km < 1 ? "\(Int((km * 10).rounded()) * 100) m" : "\(Int(km.rounded())) km"
     }
 
     static func distance(km: Double) -> String {

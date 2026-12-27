@@ -4,16 +4,6 @@ import Security
 
 struct Member: Codable, Equatable, Sendable { let id: String; let name: String; let email: String }
 
-/// Açılışta gösterilecek ekran. Harita ve rota yalnızca üyelere açıktır; sunucu da aynı kuralı uygular.
-enum AppScreen: Equatable {
-    case onboarding, membership, map
-
-    static func current(isMember: Bool, onboardingDone: Bool) -> AppScreen {
-        if isMember { return .map }
-        return onboardingDone ? .membership : .onboarding
-    }
-}
-
 /// Üyelik formunun kontrolü. Mesajlar ne yapılacağını söyler.
 enum MemberForm {
     static let minPassword = 10
@@ -34,8 +24,35 @@ final class AccountModel {
     private(set) var member: Member?
     private(set) var isBusy = false
     var errorMessage: String?
-    /// Oturum sunucuda kapandıysa giriş ekranında nedenini söyler.
-    private(set) var notice: String?
+
+    /// Üyelik yalnızca bu nedenlerle istenir; hepsi hesap olmadan çalışamayacak işler.
+    enum Prompt: Identifiable, Equatable {
+        case save(MapFacility), openSaved, account, sessionExpired
+
+        var id: String { title }
+        var symbol: String { self == .account || self == .sessionExpired ? "person.crop.circle" : "bookmark.fill" }
+        var title: String {
+            switch self {
+            case .save: "Durağı kaydetmek için üye olun"
+            case .openSaved: "Duraklarınızı kaydedin"
+            case .account: "Hesap oluşturun"
+            case .sessionExpired: "Yeniden giriş yapın"
+            }
+        }
+        var text: String {
+            switch self {
+            case .sessionExpired: "Oturumunuzun süresi doldu. Harita ve rota girişsiz de çalışır."
+            default: "Kaydettiğiniz duraklar hesabınızda tutulur, telefon değiştirseniz de kaybolmaz. Harita ve rota için üyelik gerekmez."
+            }
+        }
+    }
+    var prompt: Prompt? {
+        didSet { if let prompt { asked = prompt } }
+    }
+    var saveError: String?
+    private(set) var saved: [MapFacility] = []
+    @ObservationIgnored private var asked: Prompt?
+    @ObservationIgnored private var openSavedAfterLogin = false
 
     @ObservationIgnored private(set) var token: String?
     @ObservationIgnored private let base: URL
@@ -44,7 +61,7 @@ final class AccountModel {
     init(base: URL) {
         self.base = base
         let defaults = UserDefaults.standard
-        // Anahtar Zinciri uygulama silinse de kalır. Yeni kurulum her zaman tanıtımla başlasın.
+        // Anahtar Zinciri uygulama silinse de kalır. Yeni kurulum temiz başlasın.
         if !defaults.bool(forKey: "installed") {
             TokenStore.delete()
             defaults.set(true, forKey: "installed")
@@ -54,6 +71,7 @@ final class AccountModel {
            let member = try? JSONDecoder().decode(Member.self, from: data) {
             token = saved
             self.member = member
+            self.saved = defaults.data(forKey: "saved").flatMap { try? JSONDecoder().decode([MapFacility].self, from: $0) } ?? []
         }
     }
 
@@ -68,13 +86,59 @@ final class AccountModel {
     /// Açılışta oturumu doğrular. İnternet yoksa üye içeride kalır; yalnızca sunucu reddederse çıkarılır.
     func refresh() async {
         guard let asked = token else { return }
-        if case .failure(let error) = await send("GET", "v1/me"), error.status == 401, token == asked { sessionExpired() }
+        switch await send("GET", "v1/saved") {
+        case .success(let data):
+            guard token == asked, let list = try? JSONDecoder().decode([MapFacility].self, from: data) else { return }
+            setSaved(list)
+        case .failure(let error):
+            if error.status == 401, token == asked { clear() } // misafir olarak devam eder
+        }
     }
 
-    func sessionExpired() {
-        guard member != nil else { return }
-        clear()
-        notice = "Oturumunuz kapandı. Lütfen tekrar giriş yapın."
+    // MARK: Kaydedilen duraklar
+
+    /// Üye değilse nedenini anlatan üyelik ekranını açar ve false döner.
+    func requireMember(for reason: Prompt) -> Bool {
+        if member != nil { return true }
+        prompt = reason
+        return false
+    }
+
+    /// Başka bir sayfa kapanırken açılacaksa kısa süre bekler; iki sayfa aynı anda sunulamaz.
+    func askLater(_ reason: Prompt) {
+        Task { try? await Task.sleep(for: .milliseconds(600)); prompt = reason }
+    }
+
+    func takeOpenSavedRequest() -> Bool { defer { openSavedAfterLogin = false }; return openSavedAfterLogin }
+
+    func isSaved(_ f: MapFacility) -> Bool { saved.contains { $0.id == f.id } }
+
+    /// Ekran hemen değişir; sunucu kabul etmezse geri alınır.
+    func toggleSaved(_ f: MapFacility) {
+        let removing = isSaved(f), before = saved
+        setSaved(removing ? saved.filter { $0.id != f.id } : [f] + saved)
+        Task {
+            guard case .failure(let error) = await send(removing ? "DELETE" : "PUT", "v1/saved/\(f.id)") else { return }
+            if error.status == 401 { clear(); prompt = .sessionExpired; return }
+            setSaved(before)
+            saveError = error.message
+        }
+    }
+
+    private func setSaved(_ list: [MapFacility]) {
+        saved = list
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: "saved") // internetsiz de görünsün
+    }
+
+    private func finishPrompt() async {
+        let reason = asked
+        asked = nil
+        await refresh()
+        switch reason {
+        case .save(let f): if !isSaved(f) { toggleSaved(f) }
+        case .openSaved: openSavedAfterLogin = true
+        default: break
+        }
     }
 
     func logout() {
@@ -98,7 +162,7 @@ final class AccountModel {
 
     private func open(path: String, body: [String: String]) async {
         guard !isBusy else { return }
-        isBusy = true; errorMessage = nil; notice = nil
+        isBusy = true; errorMessage = nil
         defer { isBusy = false }
         struct Session: Decodable { let token: String; let user: Member }
         switch await send("POST", "v1/auth/\(path)", body: body) {
@@ -110,7 +174,8 @@ final class AccountModel {
             }
             UserDefaults.standard.set(try? JSONEncoder().encode(session.user), forKey: Self.memberKey)
             token = session.token
-            member = session.user
+            await finishPrompt()
+            member = session.user // sayfa bununla kapanır
         }
     }
 
@@ -142,7 +207,8 @@ final class AccountModel {
     private func clear() {
         TokenStore.delete()
         UserDefaults.standard.removeObject(forKey: Self.memberKey)
-        token = nil; member = nil; notice = nil
+        token = nil; member = nil; saved = []
+        UserDefaults.standard.removeObject(forKey: "saved")
     }
 }
 

@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// Rota özeti ve yol üstündeki duraklar.
-/// Hedef kullanıcı: telefonla az uğraşmış TIR şoförü. Kural: büyük yazı, kısa cümle, teknik terim yok.
+/// Rota özeti ve yol üstündeki duraklar. Büyük yazı, kısa cümle, teknik terim yok.
 struct RoutePanel: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             if model.isPlanning {
-                HStack(spacing: 12) {
-                    ProgressView().controlSize(.large)
-                    Text("Yol hesaplanıyor…").font(.title3.weight(.semibold))
+                HStack(spacing: 14) {
+                    ProgressView()
+                    Text("Aracınıza uygun yol aranıyor…").font(.headline)
+                    Spacer()
+                    CloseButton(label: "Vazgeç") { model.clearRoute() }
                 }
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
             } else if let error = model.errorMessage {
                 ErrorBox(message: error)
             } else if let plan = model.plan {
@@ -20,9 +20,7 @@ struct RoutePanel: View {
                 StopList(stops: plan.stops)
             }
         }
-        .padding(16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
-        .padding(.horizontal, 10)
+        .card()
     }
 }
 
@@ -31,57 +29,56 @@ private struct Header: View {
     let plan: RoutePlan
 
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(DriverFormat.duration(minutes: plan.route.durationMin))
-                    .font(.largeTitle.weight(.bold))
-                Text(DriverFormat.distance(km: plan.route.lengthKm))
-                    .font(.title3).foregroundStyle(.secondary)
-                if plan.route.hasToll { Note(text: "Ücretli yol var", symbol: "turkishlirasign.circle.fill", color: .orange) }
-                if plan.route.hasFerry { Note(text: "Feribot var", symbol: "ferry.fill", color: .blue) }
-                if !plan.appliedRestrictions.isEmpty {
-                    Note(text: "Aracınıza uymayan yollardan kaçınıldı", symbol: "checkmark.shield.fill", color: .green)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(DriverFormat.duration(minutes: plan.route.durationMin)).font(.title.weight(.bold))
+                    Text("\(DriverFormat.distance(km: plan.route.lengthKm)) · varış \(plan.arrival.formatted(date: .omitted, time: .shortened))")
+                        .font(.body).foregroundStyle(.secondary)
+                }
+                Spacer()
+                CloseButton(label: "Rotayı kapat") { model.clearRoute() }
+            }
+            if !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(notes, id: \.0) { text, symbol in
+                        Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(.secondary) }.font(.subheadline.weight(.medium))
+                    }
                 }
             }
-            Spacer()
-            Button { model.clearRoute() } label: {
-                Image(systemName: "xmark")
-                    .font(.title2.weight(.bold))
-                    .frame(width: 60, height: 60)
-                    .background(.thinMaterial, in: Circle())
-            }
-            .accessibilityLabel("Rotayı kapat")
         }
     }
-}
 
-private struct Note: View {
-    let text: String, symbol: String, color: Color
-    var body: some View {
-        Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(color) }
-            .font(.body.weight(.semibold))
+    private var notes: [(String, String)] {
+        var n: [(String, String)] = []
+        if plan.route.hasToll { n.append(("Ücretli yol var", "turkishlirasign.circle")) }
+        if plan.route.hasFerry { n.append(("Feribot var", "ferry")) }
+        if !plan.appliedRestrictions.isEmpty { n.append(("Aracınıza uymayan yollardan kaçınıldı", "checkmark.shield")) }
+        return n
     }
 }
 
 private struct StopList: View {
+    @Environment(AppModel.self) private var model
     let stops: [Stop]
 
     var body: some View {
+        Divider().padding(.horizontal, -20)
         if stops.isEmpty {
-            Text("Bu yolda yakın durak bulunamadı.")
-                .font(.body).foregroundStyle(.secondary)
+            Text("Bu yolun üstünde kayıtlı durak yok.").font(.body).foregroundStyle(.secondary)
         } else {
-            Text("Yol üstündeki duraklar")
-                .font(.headline)
+            Text("Yol üstündeki duraklar").font(.headline)
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(stops) { stop in
-                        StopRow(stop: stop)
-                        Divider()
+                        Button { model.select(facility: stop.main.asMapFacility, focus: false) } label: { StopRow(stop: stop) }
+                            .buttonStyle(.plain)
+                        if stop.id != stops.last?.id { Divider().padding(.leading, 58) }
                     }
                 }
             }
-            .frame(maxHeight: 260)
+            .frame(maxHeight: 236)
+            .padding(.bottom, -12)
         }
     }
 }
@@ -91,32 +88,26 @@ private struct StopRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: FacilityCategory.symbol(stop.mainCategory))
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 48, height: 48)
-                .background(CategoryColor.color(stop.mainCategory), in: RoundedRectangle(cornerRadius: 12))
+            CategoryIcon(category: stop.mainCategory)
             VStack(alignment: .leading, spacing: 2) {
-                Text(stop.title)
-                    .font(.title3.weight(.semibold))
-                    .lineLimit(2)
-                if stop.services != stop.title {
-                    Text(stop.services).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                }
+                Text(stop.title).font(.headline).lineLimit(2)
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(DriverFormat.ahead(km: stop.kmAlongRoute)).font(.title3.weight(.bold))
-                if stop.onRoute {
-                    Text("Yol üstünde").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
-                } else if let km = stop.detourKm {
-                    Text("+\(DriverFormat.distance(km: km)) sapma").font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
-                }
-            }
+            Text(DriverFormat.aheadShort(km: stop.kmAlongRoute)).font(.headline.monospacedDigit())
         }
-        .padding(.vertical, 10)
-        .frame(minHeight: 68)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(stop.title), \(DriverFormat.ahead(km: stop.kmAlongRoute)), \(subtitle)")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var subtitle: String {
+        var parts = stop.services == stop.title ? [] : [stop.services]
+        if stop.onRoute { parts.append("yol üstünde") } else if let km = stop.detourKm { parts.append("yolu \(DriverFormat.distance(km: km)) uzatır") }
+        let s = parts.joined(separator: " · ")
+        return s.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + s.dropFirst()
     }
 }
 
@@ -125,33 +116,15 @@ private struct ErrorBox: View {
     let message: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label { Text(message).font(.title3) } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Yol bulunamadı").font(.title3.weight(.bold))
+                Text(message).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 12) {
-                Button { Task { await model.planRoute() } } label: {
-                    Text("Tekrar dene").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                Button { model.clearRoute() } label: {
-                    Text("Kapat").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56)
-                }
-                .buttonStyle(.bordered)
+            HStack(spacing: 10) {
+                Button("Tekrar dene") { model.replanIfNeeded() }.buttonStyle(PrimaryButton())
+                Button("Kapat") { model.clearRoute() }.buttonStyle(SecondaryButton())
             }
-        }
-    }
-}
-
-enum CategoryColor {
-    static func color(_ c: String) -> Color { Color(uiColor: uiColor(c)) }
-    static func uiColor(_ c: String) -> UIColor {
-        switch c {
-        case "akaryakit": .systemRed
-        case "dinlenme_tesisi": .systemGreen
-        case "mola_alani": .systemTeal
-        case "tir_parki": .systemBlue
-        default: .systemGray
         }
     }
 }

@@ -14,3 +14,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user_ix ON sessions (user_id);
+
+-- Üyenin kaydettiği duraklar (hesap gerektiren özellik).
+CREATE TABLE IF NOT EXISTS saved_facilities (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  facility_id bigint NOT NULL REFERENCES facilities(id) ON DELETE CASCADE,
+  saved_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, facility_id)
+);
