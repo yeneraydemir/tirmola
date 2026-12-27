@@ -8,17 +8,20 @@
 
 /* Begin PBXBuildFile section */
 		160B4631B0F2D9D6849111AC /* MembershipSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62316A815939A074151C06D0 /* MembershipSheet.swift */; };
+		200EDCEEDEC02ED97CD46654 /* NavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6057327A11C07ADAF8064C /* NavigationTests.swift */; };
 		225AC06B033B9BB7369E17F5 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BDE31597AFE7E7968462FE3 /* RootView.swift */; };
 		22E3E666D152B844B6234717 /* MapStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05FE088F8FF61A6F61237964 /* MapStyle.swift */; };
 		2444F51FA114A546320D5DEB /* StorageLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9763BF200AECBACBD9D5892C /* StorageLimitTests.swift */; };
 		2FBFCBFA7BF3385F33C6581A /* VehicleTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 928E4E3F87854F124FD08DF0 /* VehicleTab.swift */; };
 		31AAF0E797E8699546E562A3 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC28CC91851D5A068785088E /* SearchView.swift */; };
 		387E383A36FC825AF2F3E984 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C55458792EC38A14E771A57B /* OnboardingView.swift */; };
+		3ADB9BFD0D06DC3675BF85EC /* RouteTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E741B8AAF794A39064228F3 /* RouteTracker.swift */; };
 		53F737F190A388960E3DDAB3 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C968AF1D187545D14A46E0EA /* AppModel.swift */; };
 		5C72F28BFCA23ABB87CFFCA7 /* HeroExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED5075C3EEBA3BEC4C08633 /* HeroExporter.swift */; };
 		6813E20B07DEEC3150034C62 /* MembershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C398E4C195E480B4428709 /* MembershipTests.swift */; };
 		7B91C468FDB8EF95170CF768 /* OfflinePackManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A44944AE4100360D84D7A0F /* OfflinePackManager.swift */; };
 		7C4B13EC4B1952FF80C2601D /* DebugPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D27CA8A6B369EE19005FB8 /* DebugPanel.swift */; };
+		821C77170D9982EF70B6D4CB /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 288482F0852B02CE23001704 /* Voice.swift */; };
 		82A09541441DD3C7701ED7A1 /* TirMolaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 819A12E440DFEC6279964A60 /* TirMolaApp.swift */; };
 		8E03AF2D8319464E06CEB441 /* RouteScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975C31DA7BC824A216214F46 /* RouteScreen.swift */; };
 		8F5CF1A44132BE968B5C71B2 /* style-day.json in Resources */ = {isa = PBXBuildFile; fileRef = 9B9C043309B41CA3E4535F1D /* style-day.json */; };
@@ -29,6 +32,7 @@
 		A3A9CB4D0EBE67CABBFED575 /* DebugLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 093EF85904DBFD04009BA00F /* DebugLog.swift */; };
 		AD77EC857BC43D8202F7AFAB /* SearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3FBE18F0EF0DE4D736D2C9 /* SearchTests.swift */; };
 		B0C927958B24E5F504464D63 /* OfflinePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82B7167AD77ACB6AE259F24 /* OfflinePolicy.swift */; };
+		B381C526168F18BEFF3526FB /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2795E9B82C894D32C17EF4B /* Navigator.swift */; };
 		B791613D770599C1FC924B45 /* MapTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB82FA4E62332FA3A3EE759 /* MapTab.swift */; };
 		C0DECF5DE6B3F0D4DC6AAACD /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1423C1339142FA0018CDCEC4 /* Design.swift */; };
 		C35D8B659835BC2A08D0A63C /* MapCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB77F7BED08FF344E250C04D /* MapCanvas.swift */; };
@@ -36,10 +40,12 @@
 		D2393F1E660466ADDB62BE93 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33023F4B42EB389E9E56724 /* MapView.swift */; };
 		D275A9428BEFAC4B7F9340C2 /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D932BF7A160846AB08AA7071 /* LocationProvider.swift */; };
 		D2AB3B693493521EC63FD069 /* NearbyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1079C76DB2287299B02499 /* NearbyView.swift */; };
+		D3C65396FE90DB551932DB44 /* DriveScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA69FD9FC1E51824C90DF87 /* DriveScreen.swift */; };
 		D4B571DB65F2C8D0DDA5F9B6 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 67AD57A1DEFBF8B6515BFCF5 /* MapLibre */; };
 		E1F4C88EB4558473E13BF783 /* RouteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB25E77794A1059FC0DF7A41 /* RouteService.swift */; };
 		F42E62DF6B38423CB7CBEF22 /* DriverTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9E2A164A1B1649D6BB5D7A /* DriverTextTests.swift */; };
 		F9A5CF5897477C77255A1CAB /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1409666FEFBECF5D82054A4A /* HomeView.swift */; };
+		FB1FFD71CD9A66EB47021AE7 /* Announcer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF24AFAFED2EC1BF0A5C2FC /* Announcer.swift */; };
 		FF91507F853BF40C14C085E8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8B5DBA4DDDE25AD5FBC3D96 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -60,13 +66,18 @@
 		1423C1339142FA0018CDCEC4 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		1BDE31597AFE7E7968462FE3 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		23F3045CEE0F3522DD722C97 /* style-night.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "style-night.json"; sourceTree = "<group>"; };
+		288482F0852B02CE23001704 /* Voice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
 		2AB82FA4E62332FA3A3EE759 /* MapTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapTab.swift; sourceTree = "<group>"; };
 		2E9E2A164A1B1649D6BB5D7A /* DriverTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverTextTests.swift; sourceTree = "<group>"; };
+		3EF24AFAFED2EC1BF0A5C2FC /* Announcer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Announcer.swift; sourceTree = "<group>"; };
 		5DF04B844BA39B15981F297D /* TirMolaTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TirMolaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		62316A815939A074151C06D0 /* MembershipSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipSheet.swift; sourceTree = "<group>"; };
+		6DA69FD9FC1E51824C90DF87 /* DriveScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveScreen.swift; sourceTree = "<group>"; };
+		6F6057327A11C07ADAF8064C /* NavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTests.swift; sourceTree = "<group>"; };
 		7ED5075C3EEBA3BEC4C08633 /* HeroExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroExporter.swift; sourceTree = "<group>"; };
 		819A12E440DFEC6279964A60 /* TirMolaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TirMolaApp.swift; sourceTree = "<group>"; };
 		8282A4402CDB02F1BCC39B96 /* OfflinePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePolicyTests.swift; sourceTree = "<group>"; };
+		8E741B8AAF794A39064228F3 /* RouteTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteTracker.swift; sourceTree = "<group>"; };
 		928E4E3F87854F124FD08DF0 /* VehicleTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleTab.swift; sourceTree = "<group>"; };
 		975C31DA7BC824A216214F46 /* RouteScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteScreen.swift; sourceTree = "<group>"; };
 		9763BF200AECBACBD9D5892C /* StorageLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageLimitTests.swift; sourceTree = "<group>"; };
@@ -77,6 +88,7 @@
 		A33023F4B42EB389E9E56724 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		A8BA8C48020AD1AFD8D64819 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
 		AB1079C76DB2287299B02499 /* NearbyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyView.swift; sourceTree = "<group>"; };
+		B2795E9B82C894D32C17EF4B /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
 		BA3FBE18F0EF0DE4D736D2C9 /* SearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTests.swift; sourceTree = "<group>"; };
 		BD917DD29D59A472D9CCE8F7 /* TirMola.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TirMola.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C55458792EC38A14E771A57B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -157,6 +169,18 @@
 			path = Onboarding;
 			sourceTree = "<group>";
 		};
+		74431AD30ABBD920F3132C33 /* Navigation */ = {
+			isa = PBXGroup;
+			children = (
+				3EF24AFAFED2EC1BF0A5C2FC /* Announcer.swift */,
+				6DA69FD9FC1E51824C90DF87 /* DriveScreen.swift */,
+				B2795E9B82C894D32C17EF4B /* Navigator.swift */,
+				8E741B8AAF794A39064228F3 /* RouteTracker.swift */,
+				288482F0852B02CE23001704 /* Voice.swift */,
+			);
+			path = Navigation;
+			sourceTree = "<group>";
+		};
 		A8DA8ED45443862A3697AC8B /* Search */ = {
 			isa = PBXGroup;
 			children = (
@@ -189,6 +213,7 @@
 				1192EC9786F06708C5819D6A /* Account */,
 				290A3043D49DA4622EDD59F9 /* App */,
 				E113B8023E19DE93C257406E /* Map */,
+				74431AD30ABBD920F3132C33 /* Navigation */,
 				D8993E3992DD5549FE2ED5F0 /* Offline */,
 				6CE0339F46395D101C60EDAA /* Onboarding */,
 				29540FEFCB982A0D9C19CF5A /* Prototype */,
@@ -205,6 +230,7 @@
 			children = (
 				2E9E2A164A1B1649D6BB5D7A /* DriverTextTests.swift */,
 				F6C398E4C195E480B4428709 /* MembershipTests.swift */,
+				6F6057327A11C07ADAF8064C /* NavigationTests.swift */,
 				8282A4402CDB02F1BCC39B96 /* OfflinePolicyTests.swift */,
 				BA3FBE18F0EF0DE4D736D2C9 /* SearchTests.swift */,
 				9763BF200AECBACBD9D5892C /* StorageLimitTests.swift */,
@@ -362,6 +388,7 @@
 			files = (
 				F42E62DF6B38423CB7CBEF22 /* DriverTextTests.swift in Sources */,
 				6813E20B07DEEC3150034C62 /* MembershipTests.swift in Sources */,
+				200EDCEEDEC02ED97CD46654 /* NavigationTests.swift in Sources */,
 				9C726FC31B8BF977642DEE09 /* OfflinePolicyTests.swift in Sources */,
 				AD77EC857BC43D8202F7AFAB /* SearchTests.swift in Sources */,
 				2444F51FA114A546320D5DEB /* StorageLimitTests.swift in Sources */,
@@ -373,10 +400,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				9120F9A07B9E750F3F9A56E8 /* AccountModel.swift in Sources */,
+				FB1FFD71CD9A66EB47021AE7 /* Announcer.swift in Sources */,
 				53F737F190A388960E3DDAB3 /* AppModel.swift in Sources */,
 				A3A9CB4D0EBE67CABBFED575 /* DebugLog.swift in Sources */,
 				7C4B13EC4B1952FF80C2601D /* DebugPanel.swift in Sources */,
 				C0DECF5DE6B3F0D4DC6AAACD /* Design.swift in Sources */,
+				D3C65396FE90DB551932DB44 /* DriveScreen.swift in Sources */,
 				5C72F28BFCA23ABB87CFFCA7 /* HeroExporter.swift in Sources */,
 				F9A5CF5897477C77255A1CAB /* HomeView.swift in Sources */,
 				D275A9428BEFAC4B7F9340C2 /* LocationProvider.swift in Sources */,
@@ -385,6 +414,7 @@
 				B791613D770599C1FC924B45 /* MapTab.swift in Sources */,
 				D2393F1E660466ADDB62BE93 /* MapView.swift in Sources */,
 				160B4631B0F2D9D6849111AC /* MembershipSheet.swift in Sources */,
+				B381C526168F18BEFF3526FB /* Navigator.swift in Sources */,
 				D2AB3B693493521EC63FD069 /* NearbyView.swift in Sources */,
 				7B91C468FDB8EF95170CF768 /* OfflinePackManager.swift in Sources */,
 				B0C927958B24E5F504464D63 /* OfflinePolicy.swift in Sources */,
@@ -392,10 +422,12 @@
 				225AC06B033B9BB7369E17F5 /* RootView.swift in Sources */,
 				8E03AF2D8319464E06CEB441 /* RouteScreen.swift in Sources */,
 				E1F4C88EB4558473E13BF783 /* RouteService.swift in Sources */,
+				3ADB9BFD0D06DC3675BF85EC /* RouteTracker.swift in Sources */,
 				31AAF0E797E8699546E562A3 /* SearchView.swift in Sources */,
 				D1C5F050F3AE28D5F7BB30E0 /* Theme.swift in Sources */,
 				82A09541441DD3C7701ED7A1 /* TirMolaApp.swift in Sources */,
 				2FBFCBFA7BF3385F33C6581A /* VehicleTab.swift in Sources */,
+				821C77170D9982EF70B6D4CB /* Voice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -117,7 +117,7 @@ Hedef kullanıcı: telefonla az uğraşmış TIR şoförü. Kurallar:
 - **Hata mesajları ne yapılacağını söyler:** "Ücretli yollara girmeden bu yere gidilemiyor. Ayarlardan … kapatıp tekrar deneyin." ya da "Bu noktaya TIR ile gidilebilecek bir yol bulunamadı. Haritada yola daha yakın bir yer seçin." Ücretli yol kapalıyken artık ücretli yoldan söz edilmiyor. Her hatada büyük "Tekrar dene" ve "Kapat".
 - **Adlar:** "Mola alanı" → "Mola yeri", "Ücretli yolları kullanma" → "Ücretli yoldan kaçın", "Temizle" → kapat (X), "Çevrim dışı" → "İnternet yok".
 
-Henüz yapılmayanlar (bilerek): sesli yönlendirme, kategori filtresi. Gerçek şoförlerle 5–6 kişilik kullanılabilirlik testi 1.0 öncesi şart.
+Gerçek şoförlerle 5–6 kişilik kullanılabilirlik testi 1.0 öncesi şart.
 
 ## Tanıtım, üyelik ve görünüm (27 Ara 2026)
 
@@ -174,4 +174,17 @@ Henüz yapılmayanlar (bilerek): sesli yönlendirme, kategori filtresi. Gerçek 
 - **Görünüm:** tek renk (levha mavisi). Simgeler yol levhası gibi: TIR parkı mavi zeminde P, diğerleri mavi çerçeveli beyaz. Harita ve listelerde aynı levha kullanılır (`SignPlate`).
 - **Tanıtım** iki ekrandır: ne yapar, aracınız hangisi.
 
-**Eksik:** sesli, adım adım yönlendirme yok; yol ekranı yola çıktıktan sonra ilerlemez.
+## Sesli yol tarifi (27 Ara 2026)
+
+Yol ekranındaki "Yola çık" sürüş ekranını açar. Üyelik istemez.
+
+- **Tarif cümleleri** sunucuda kurulur (`api/src/steps.ts`). Valhalla'nın Türkçesi sürücüye okunacak gibi değil ("Decam edin", "2.5kilometre"). Yol adına ek getirilmez, ad cümleden sonra söylenir: "400 metre sonra sola dönün. Vatan Caddesi."
+- **Takip** (`Navigation/RouteTracker.swift`): konum yol çizgisine oturtulur. Önce son yerin çevresine, bulunmazsa (tünel çıkışı) yolun kalanına bakılır. Ters yöndeki parçalar sayılmaz.
+- **Uyarı zamanı** (`Announcer.swift`): 70 km/sa üstünde 2 km ve 700 m, altında 400 m önce; sonra dönüşe birkaç saniye kala. 3 km'den uzakken dönüş oku yerine "Bu yolda devam edin" görünür.
+- **Yoldan çıkınca** gidiş yönü de gönderilir, böylece otoyolda geri dönüş önerilmez. İnternet yoksa "Yola devam edin" denir ve bağlantı gelince yol kendiliğinden yenilenir. Geri dönmeye çağrılmaz: otoyolda tehlikelidir.
+- **Varış:** yolun sonuna 30 m kala, 60 m içinde durunca ya da tesisin içinde (200 m) çizgiden ayrılınca.
+- **Uğra:** yoldaki bir durağa gider; varınca "Yola devam et" asıl yere götürür.
+- **Arka plan:** ekran kilitliyken ve başka uygulamadayken sürer (`UIBackgroundModes: location, audio`, izin "uygulamayı kullanırken" kalır). App Store incelemesinde bu iki kipin gerekçesi yazılmalı.
+- **Ses** ayrı kuyrukta çalışır: ana iş parçacığında oturum açmak ekranı 2 sn donduruyordu.
+
+**Eksik:** trafik, hız sınırı ve şerit bilgisi, tünelde tahmini ilerleme, CarPlay, uygulama kapanırsa yola kaldığı yerden devam. Gerçek yolda denenmedi.

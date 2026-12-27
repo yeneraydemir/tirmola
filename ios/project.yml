@@ -36,7 +36,9 @@ targets:
         CFBundleVersion: "1"
         CFBundleDevelopmentRegion: tr
         UILaunchScreen: {UIColorName: LaunchBackground}
-        NSLocationWhenInUseUsageDescription: "Yola çıkacağınız yeri bulmak için konumunuz kullanılır."
+        NSLocationWhenInUseUsageDescription: "Yola çıkacağınız yeri bulmak ve yolda sesli tarif vermek için konumunuz kullanılır."
+        # Ekran kilitliyken de tarif sürsün.
+        UIBackgroundModes: [location, audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

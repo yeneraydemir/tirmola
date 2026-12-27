@@ -74,8 +74,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/v1/routes') {
       auth.limit(`route:${ip}`, 300);
       const body = await readJson(req);
+      const heading = Number.isFinite(body.from?.heading) ? ((Math.round(body.from.heading) % 360) + 360) % 360 : undefined;
       const plan: PlanRequest = {
-        from: body.from, to: body.to,
+        from: { lat: body.from?.lat, lon: body.from?.lon, heading }, to: body.to,
         vehicle: { ...defaultVehicle, ...body.vehicle },
         avoidTolls: !!body.avoidTolls,
         maxDistanceKm: body.maxDistanceKm ?? 5,

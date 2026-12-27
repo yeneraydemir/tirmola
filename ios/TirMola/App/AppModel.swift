@@ -207,12 +207,13 @@ final class AppModel {
 
     /// Yol ekranını açar. Çıkış yeri bilinmiyorsa ekran önce onu sorar.
     func go(to place: Place) {
-        selected = nil
+        selected = nil; afterStop = nil
         destination = place
         replan()
     }
 
     func closeRoute() {
+        endDriving(); afterStop = nil
         planNumber += 1; isPlanning = false
         destination = nil; plan = nil; errorMessage = nil
     }
@@ -252,7 +253,71 @@ final class AppModel {
         DebugLog.mark("rota isteği bitti plan=\(result != nil) hata=\(message ?? "-")")
         guard number == planNumber else { return } // kapatıldı ya da yenisi istendi
         plan = result; errorMessage = message; isPlanning = false
+        if driveWhenPlanned { driveWhenPlanned = false; if result != nil { startDriving() } }
     }
+
+    // MARK: Yolda
+
+    private(set) var navigator: Navigator?
+    @ObservationIgnored private let voice = Voice()
+    /// Durağa uğramadan önceki asıl varış yeri; durağa varınca oraya devam edilir.
+    private(set) var afterStop: Place?
+
+    /// Çıkış yeri elle başka bir yer seçildiyse yol tarifi oradan başlayamaz.
+    var isAtOrigin: Bool {
+        guard let here = coveredLocation else { return false }
+        return origin.map { RouteTracker.distance($0.coordinate, here) < 300 } ?? true
+    }
+
+    func startDriving() {
+        guard let to = destination?.coordinate, coveredLocation != nil else { return }
+        guard isAtOrigin else { // önce bulunulan yerden yeni yol
+            origin = nil
+            driveWhenPlanned = true
+            replan()
+            return
+        }
+        guard let plan, navigator == nil else { return }
+        let nav = Navigator(plan: plan, voice: voice) { [weak self] from, heading in
+            guard let self else { throw CancellationError() }
+            guard self.mapMode.allowsRouting else { throw URLError(.notConnectedToInternet) }
+            let fresh = try await RouteService(base: self.apiBase).plan(
+                from: from, heading: heading, to: to, vehicle: self.vehicle, avoidTolls: self.avoidTolls,
+                maxDistanceKm: self.maxDistanceKm, query: self.queryVariant)
+            if self.navigator != nil { self.plan = fresh }
+            return fresh
+        }
+        guard let nav else { errorMessage = "Yol tarifi alınamadı. Tekrar deneyin."; self.plan = nil; return }
+        navigator = nav
+        location.beginDriving { [weak nav] in nav?.receive($0) }
+        nav.start()
+    }
+
+    private func endDriving() {
+        driveWhenPlanned = false
+        guard let navigator else { return }
+        location.endDriving()
+        navigator.stop()
+        self.navigator = nil
+    }
+
+    /// Tarifi bitirir, yol ekranına güncel konumdan döner.
+    func stopDriving() {
+        endDriving()
+        origin = nil
+        replan()
+    }
+
+    /// Yoldayken durağa uğra ya da duraktan sonra yola devam et.
+    func drive(to place: Place, thenContinue: Bool) {
+        if thenContinue { afterStop = afterStop ?? destination } else { afterStop = nil }
+        endDriving()
+        origin = nil; destination = place
+        driveWhenPlanned = true
+        replan()
+    }
+
+    @ObservationIgnored private var driveWhenPlanned = false
 
     /// En yakın duraklar; sunucuya ulaşılamazsa telefondaki listeden kuş uçuşu.
     func nearby(_ category: String, from: CLLocationCoordinate2D) async -> [NearbyStop] {

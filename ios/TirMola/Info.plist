@@ -28,11 +28,16 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Harita ve yol bilgisi, aynı ağdaki sunucudan alınır.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Yola çıkacağınız yeri bulmak için konumunuz kullanılır.</string>
+	<string>Yola çıkacağınız yeri bulmak ve yolda sesli tarif vermek için konumunuz kullanılır.</string>
 	<key>TMPremiumUnlocked</key>
 	<string>$(PREMIUM_UNLOCKED)</string>
 	<key>TMServerHost</key>
 	<string>$(SERVER_HOST)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

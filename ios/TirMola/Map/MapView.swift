@@ -13,9 +13,20 @@ struct MapView: UIViewRepresentable {
     let focus: AppModel.Focus?
     /// Yolun ekranda kalacağı boşluklar.
     let routePadding: UIEdgeInsets
+    let drive: Drive?
+    let onUserMove: () -> Void
     let onTap: (CLLocationCoordinate2D) -> Void
     let onSelect: (Int) -> Void
     let onStyleLoaded: (TimeInterval) -> Void
+
+    /// Yolda harita gidiş yönüne döner ve sürücüyü izler.
+    struct Drive: Equatable {
+        let coordinate: CLLocationCoordinate2D, heading: Double, zoom: Double, isFollowing: Bool, padding: UIEdgeInsets
+        static func == (a: Drive, b: Drive) -> Bool {
+            a.coordinate.latitude == b.coordinate.latitude && a.coordinate.longitude == b.coordinate.longitude
+                && a.heading == b.heading && a.zoom == b.zoom && a.isFollowing == b.isFollowing && a.padding == b.padding
+        }
+    }
 
     struct Marker: Equatable {
         let coordinate: CLLocationCoordinate2D
@@ -47,6 +58,9 @@ struct MapView: UIViewRepresentable {
             tap.require(toFail: other)
         }
         map.addGestureRecognizer(tap)
+        for g in map.gestureRecognizers ?? [] where g is UIPanGestureRecognizer || g is UIPinchGestureRecognizer {
+            g.addTarget(context.coordinator, action: #selector(Coordinator.userMoved(_:)))
+        }
         return map
     }
 
@@ -73,6 +87,7 @@ struct MapView: UIViewRepresentable {
         private var renderedSelectedID: Int?
         private var renderedFocus: AppModel.Focus?
         private var renderedMarkers: [Marker] = []
+        private var renderedDrive: Drive?
 
         init(_ parent: MapView) { self.parent = parent }
 
@@ -92,6 +107,24 @@ struct MapView: UIViewRepresentable {
                 return
             }
             parent.onTap(map.convert(point, toCoordinateFrom: map))
+        }
+
+        /// Yolda kamera hep hareketli olduğundan MapLibre'nin "bölge değişecek" bildirimi kaydırmada gelmez; parmak doğrudan dinlenir.
+        @objc func userMoved(_ g: UIGestureRecognizer) {
+            if g.state == .began, parent.drive?.isFollowing == true { parent.onUserMove() }
+        }
+
+        private func follow(_ d: Drive, on map: MLNMapView) {
+            guard d != renderedDrive, map.bounds.height > 0 else { return }
+            let first = renderedDrive == nil
+            renderedDrive = d
+            map.showsUserLocation = !d.isFollowing // izlerken ortadaki ok gösterilir
+            guard d.isFollowing else { return }
+            let altitude = MLNAltitudeForZoomLevel(d.zoom, 45, d.coordinate.latitude, map.bounds.size)
+            let camera = MLNMapCamera(lookingAtCenter: d.coordinate, altitude: altitude, pitch: 45, heading: d.heading)
+            // Konum saniyede bir gelir; arası doğrusal doldurulunca harita akar.
+            map.setCamera(camera, withDuration: first ? 0 : 1, animationTimingFunction: CAMediaTimingFunction(name: .linear),
+                          edgePadding: d.padding, completionHandler: nil)
         }
 
         private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
@@ -170,13 +203,13 @@ struct MapView: UIViewRepresentable {
             let dark = parent.styleURL?.lastPathComponent.contains("night") == true
             let casing = MLNLineStyleLayer(identifier: "route-casing", source: route)
             casing.lineColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.067, green: 0.086, blue: 0.122, alpha: 1) : UIColor.white)
-            casing.lineWidth = NSExpression(forConstantValue: 9)
+            casing.lineWidth = Self.width(9, 18)
             casing.lineCap = NSExpression(forConstantValue: "round")
             casing.lineJoin = NSExpression(forConstantValue: "round")
             style.addLayer(casing)
             let line = MLNLineStyleLayer(identifier: "route-line", source: route)
             line.lineColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.36, green: 0.61, blue: 1, alpha: 1) : UIColor(red: 0.05, green: 0.40, blue: 0.90, alpha: 1))
-            line.lineWidth = NSExpression(forConstantValue: 6)
+            line.lineWidth = Self.width(6, 13)
             line.lineCap = NSExpression(forConstantValue: "round")
             line.lineJoin = NSExpression(forConstantValue: "round")
             style.addLayer(line)
@@ -191,7 +224,13 @@ struct MapView: UIViewRepresentable {
             style.addLayer(stopLayer)
         }
 
+        /// Uzaktan ince, sürüşte (yakın) kalın çizgi.
+        private static func width(_ far: Double, _ near: Double) -> NSExpression {
+            NSExpression(format: "mgl_interpolate:withCurveType:parameters:stops:($zoomLevel, 'linear', nil, %@)", [12: far, 16: near])
+        }
+
         func syncOverlays(on map: MLNMapView) {
+            if let drive = parent.drive { follow(drive, on: map) }
             // İşaretler: elle seçilen çıkış, varış, onay bekleyen nokta. Sürücünün konumu mavi noktadır.
             if parent.markers != renderedMarkers {
                 renderedMarkers = parent.markers
@@ -262,7 +301,7 @@ struct MapView: UIViewRepresentable {
             var coords = plan.coordinates
             route.shape = MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
 
-            fit(coords, on: map)
+            if parent.drive == nil { fit(coords, on: map) }
         }
 
         private func fit(_ list: [CLLocationCoordinate2D], on map: MLNMapView) {

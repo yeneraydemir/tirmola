@@ -28,11 +28,14 @@ struct RootView: View {
                 VehicleTab().tabItem { Label("Aracım", systemImage: "truck.box.fill") }.tag(AppModel.Tab.vehicle)
             }
             .accessibilityHidden(model.destination != nil)
-            if model.destination != nil {
+            if let nav = model.navigator {
+                DriveScreen(nav: nav).id(ObjectIdentifier(nav)).transition(.opacity).zIndex(2)
+            } else if model.destination != nil {
                 RouteScreen().transition(.move(edge: .bottom)).zIndex(1)
             }
         }
         .animation(.snappy(duration: 0.35), value: model.destination != nil)
+        .animation(.easeInOut(duration: 0.25), value: model.navigator != nil)
         .sheet(item: $model.searching) { SearchView(purpose: $0) }
         .sheet(item: $account.prompt, onDismiss: {
             if account.takeOpenSavedRequest() { model.homePath = [.saved] }

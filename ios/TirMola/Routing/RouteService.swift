@@ -56,6 +56,7 @@ struct RoutePlan: Decodable, Sendable {
         let hasToll: Bool
         let hasFerry: Bool
         let geometry: Geometry
+        let steps: [RouteStep]?
     }
     struct Facility: Decodable, Identifiable, Sendable {
         let id: Int
@@ -167,9 +168,9 @@ struct NearbyService: Sendable {
 struct RouteService: Sendable {
     let base: URL
 
-    func plan(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, vehicle: VehicleProfile,
+    func plan(from: CLLocationCoordinate2D, heading: Double? = nil, to: CLLocationCoordinate2D, vehicle: VehicleProfile,
               avoidTolls: Bool, maxDistanceKm: Int, query: String) async throws -> RoutePlan {
-        struct Point: Encodable { let lat: Double; let lon: Double }
+        struct Point: Encodable { let lat: Double; let lon: Double; var heading: Double? }
         struct Body: Encodable {
             let from: Point; let to: Point; let vehicle: VehicleProfile
             let avoidTolls: Bool; let maxDistanceKm: Int; let query: String
@@ -178,7 +179,7 @@ struct RouteService: Sendable {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONEncoder().encode(Body(
-            from: Point(lat: from.latitude, lon: from.longitude), to: Point(lat: to.latitude, lon: to.longitude),
+            from: Point(lat: from.latitude, lon: from.longitude, heading: heading), to: Point(lat: to.latitude, lon: to.longitude),
             vehicle: vehicle, avoidTolls: avoidTolls, maxDistanceKm: maxDistanceKm, query: query))
         req.timeoutInterval = 30
         let (data, res) = try await URLSession.shared.data(for: req)
@@ -235,6 +236,13 @@ enum DriverFormat {
     /// Liste için kısa: "600 m", "12 km"
     static func aheadShort(km: Double) -> String {
         km < 1 ? "\(Int((km * 10).rounded()) * 100) m" : "\(Int(km.rounded())) km"
+    }
+
+    /// Dönüşe kalan: "80 m", "650 m", "1,4 km", "12 km"
+    static func turnDistance(m: Double) -> String {
+        if m >= 975 { return distance(km: m / 1000) }
+        let unit = m > 300 ? 50.0 : 10.0
+        return "\(Int((m / unit).rounded() * unit)) m"
     }
 
     static func distance(km: Double) -> String {

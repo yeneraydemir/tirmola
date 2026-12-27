@@ -20,9 +20,31 @@ struct RouteScreen: View {
         }
         .background(Design.page)
         .ignoresSafeArea(edges: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) { if model.plan != nil, !model.isPlanning { startBar } }
         .onChange(of: model.start != nil) { _, known in if known, model.plan == nil, !model.isPlanning { model.replan() } }
         .onChange(of: model.isPlanning) { openStop = nil; focus = nil; filter = nil } // yeni yolda aynı tür olmayabilir
         .onChange(of: filter) { open(nil) }
+    }
+
+    /// Yolun tek ana düğmesi, hep görünür.
+    private var startBar: some View {
+        VStack(spacing: 6) {
+            if model.canUseLocation {
+                Button { model.startDriving() } label: {
+                    Label(model.isAtOrigin ? "Yola çık" : "Bulunduğum yerden yola çık", systemImage: "location.north.fill")
+                }
+                .buttonStyle(PrimaryButton())
+                Text("Yoldaki levhalar her zaman önceliklidir.").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text("Sesli yol tarifi için konumunuz gerekir.").font(.body).foregroundStyle(.secondary)
+                if model.location.denied, let url = URL(string: UIApplication.openSettingsURLString) {
+                    Link("Konumu aç", destination: url).font(.body.weight(.semibold)).frame(minHeight: 44)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
+        .background(.bar)
     }
 
     private var map: some View {

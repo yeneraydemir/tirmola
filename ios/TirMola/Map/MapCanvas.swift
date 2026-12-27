@@ -11,6 +11,9 @@ struct MapCanvas: View {
     var selectedID: Int?
     var focus: AppModel.Focus?
     var routePadding = UIEdgeInsets(top: 80, left: 40, bottom: 48, right: 40)
+    /// Yolda: harita sürücüyü izler.
+    var drive: MapView.Drive?
+    var onUserMove: () -> Void = {}
     let onTap: (CLLocationCoordinate2D) -> Void
     let onSelect: (Int) -> Void
     @State private var useSystemMap = false
@@ -18,12 +21,12 @@ struct MapCanvas: View {
     var body: some View {
         Group {
             if useSystemMap && model.effectiveOnline && !model.pmtilesURL.isFileURL {
-                SystemMap(plan: plan, stops: stops, markers: markers, onTap: onTap)
+                SystemMap(plan: plan, stops: stops, markers: markers, drive: drive, onTap: onTap)
             } else {
                 MapView(
                     styleURL: try? MapStyle.styleURL(theme: model.theme, pmtiles: model.pmtilesURL),
                     facilities: facilities, plan: plan, stops: stops, markers: markers, selectedID: selectedID, focus: focus,
-                    routePadding: routePadding, onTap: onTap, onSelect: onSelect,
+                    routePadding: routePadding, drive: drive, onUserMove: onUserMove, onTap: onTap, onSelect: onSelect,
                     onStyleLoaded: { model.lastStyleLoadMs = Int($0 * 1000) }
                 )
             }
@@ -52,6 +55,7 @@ private struct SystemMap: View {
     let plan: RoutePlan?
     let stops: [Stop]
     let markers: [MapView.Marker]
+    let drive: MapView.Drive?
     let onTap: (CLLocationCoordinate2D) -> Void
     @State private var camera: MapCameraPosition = .userLocation(
         followsHeading: false,
@@ -72,7 +76,13 @@ private struct SystemMap: View {
                 }
             }
             .onTapGesture { point in if let c = proxy.convert(point, from: .local) { onTap(c) } }
-            .onChange(of: plan != nil, initial: true) { _, active in if active { camera = .automatic } }
+            .onChange(of: plan != nil, initial: true) { _, active in if active, drive == nil { camera = .automatic } }
+            .onChange(of: drive, initial: true) { _, d in
+                guard let d, d.isFollowing else { return }
+                withAnimation(.linear(duration: 1)) {
+                    camera = .camera(MapCamera(centerCoordinate: d.coordinate, distance: 900, heading: d.heading, pitch: 45))
+                }
+            }
         }
     }
 }

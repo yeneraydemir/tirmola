@@ -5,7 +5,7 @@ import { RouteLine } from './geo.ts';
 import * as valhalla from './valhalla.ts';
 
 export interface PlanRequest {
-  from: LatLon; to: LatLon; vehicle: Vehicle;
+  from: LatLon & { heading?: number }; to: LatLon; vehicle: Vehicle;
   avoidTolls?: boolean;
   maxDistanceKm?: 1 | 5 | 10 | 20;
   query?: 'naive' | 'subdivided';
@@ -105,6 +105,7 @@ export async function planRoute(req: PlanRequest) {
       hasToll: r.hasToll, hasFerry: r.hasFerry,
       geometry: { type: 'LineString', coordinates: r.coords },
       streetNames: r.streetNames,
+      steps: r.steps,
     },
     appliedRestrictions: restrictions.map(({ id, kind, value }) => ({ id, kind, value: Number(value) })),
     facilities,

@@ -1,5 +1,6 @@
 import { config, type LatLon, type Vehicle } from './config.ts';
 import { decodePolyline6 } from './polyline.ts';
+import { steps, type Step } from './steps.ts';
 
 export interface RouteOptions {
   vehicle: Vehicle;
@@ -15,6 +16,7 @@ export interface ValhallaRoute {
   streetNames: string[];
   hasToll: boolean;
   hasFerry: boolean;
+  steps: Step[];
 }
 
 function truckCosting(v: Vehicle, avoidTolls: boolean) {
@@ -48,18 +50,22 @@ export class NoRouteError extends Error {
   constructor(message: string, avoidTolls = false) { super(message); this.avoidTolls = avoidTolls; }
 }
 
-export async function route(from: LatLon, to: LatLon, opts: RouteOptions): Promise<ValhallaRoute> {
+/** `from.heading` (yeniden hesaplamada gidiş yönü) verilirse yol o yöne doğru başlar, sürücüye geri dönüş önerilmez. */
+export async function route(from: LatLon & { heading?: number }, to: LatLon, opts: RouteOptions): Promise<ValhallaRoute> {
   const costing = opts.costing ?? 'truck';
   const json = await post('/route', {
-    locations: [from, to],
+    locations: [from.heading == null ? from : { ...from, heading_tolerance: 60 }, to],
     costing,
     costing_options: costing === 'truck' ? truckCosting(opts.vehicle, !!opts.avoidTolls) : undefined,
     exclude_polygons: opts.excludePolygons?.length ? opts.excludePolygons : undefined,
     units: 'kilometers',
     language: 'tr-TR',
   }).catch((e) => {
+    // Yön uymuyorsa (yanlış pusula, tek yön, otopark) yönsüz dene: hiç yol vermemekten iyidir.
+    if (e instanceof NoRouteError && from.heading != null) return null;
     throw e instanceof NoRouteError ? new NoRouteError(e.message, !!opts.avoidTolls) : e;
   });
+  if (!json) return route({ lat: from.lat, lon: from.lon }, to, opts);
   const trip = json.trip;
   const coords = trip.legs.flatMap((l: any) => decodePolyline6(l.shape));
   const streetNames = trip.legs.flatMap((l: any) =>
@@ -71,6 +77,7 @@ export async function route(from: LatLon, to: LatLon, opts: RouteOptions): Promi
     streetNames: [...new Set<string>(streetNames)],
     hasToll: !!trip.summary.has_toll,
     hasFerry: !!trip.summary.has_ferry,
+    steps: steps(trip.legs[0].maneuvers), // tek bacak: iki nokta arası
   };
 }
 
