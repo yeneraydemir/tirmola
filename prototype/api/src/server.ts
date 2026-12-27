@@ -1,5 +1,6 @@
-// Prototip API: uygulamanın rota ve tesis katmanını gerçek veriyle denemesi için. Üretim API'si değildir (kimlik, hız sınırı yok).
+// Prototip API: uygulamanın rota ve tesis katmanını gerçek veriyle denemesi için. Üretim API'si değildir (rota ve tesisler yalnızca üyelere açık; genel hız sınırı ve HTTPS yok).
 import http from 'node:http';
+import * as auth from './auth.ts';
 import { config, defaultVehicle } from './config.ts';
 import { pool } from './db.ts';
 import { planRoute, type PlanRequest } from './routes.ts';
@@ -12,8 +13,17 @@ function send(res: http.ServerResponse, status: number, body: unknown) {
 
 async function readJson(req: http.IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
-  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > 64 * 1024) throw new auth.ApiError(413, 'İstek çok büyük.');
+    chunks.push(c as Buffer);
+  }
+  try {
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    if (body && typeof body === 'object') return body;
+  } catch { /* aşağıda */ }
+  throw new auth.ApiError(400, 'İstek okunamadı.');
 }
 
 const server = http.createServer(async (req, res) => {
@@ -23,6 +33,15 @@ const server = http.createServer(async (req, res) => {
       await pool.query('SELECT 1');
       return send(res, 200, { ok: true });
     }
+    const ip = req.socket.remoteAddress ?? '';
+    if (req.method === 'POST' && url.pathname === '/v1/auth/register') return send(res, 201, await auth.register(await readJson(req), ip));
+    if (req.method === 'POST' && url.pathname === '/v1/auth/login') return send(res, 200, await auth.login(await readJson(req), ip));
+    if (req.method === 'POST' && url.pathname === '/v1/auth/logout') { await auth.logout(req); return send(res, 200, { ok: true }); }
+
+    // Buradan sonrası yalnızca üyelere açık.
+    const user = await auth.requireUser(req);
+    if (req.method === 'GET' && url.pathname === '/v1/me') return send(res, 200, user);
+    if (req.method === 'DELETE' && url.pathname === '/v1/me') { await auth.deleteAccount(user); return send(res, 200, { ok: true }); }
     // Uygulamanın cihaz indeksine benzer kompakt tesis listesi (yalnızca kimlik, kategori, ad, konum).
     if (req.method === 'GET' && url.pathname === '/v1/facilities.geojson') {
       const bbox = (url.searchParams.get('bbox') ?? '26,39.8,31,41.75').split(',').map(Number);
@@ -53,6 +72,7 @@ const server = http.createServer(async (req, res) => {
     }
     send(res, 404, { title: 'Bulunamadı' });
   } catch (e) {
+    if (e instanceof auth.ApiError) return send(res, e.status, { title: 'İstek kabul edilmedi', detail: e.message });
     if (e instanceof NoRouteError) {
       return send(res, 422, {
         title: 'Rota bulunamadı',
@@ -63,8 +83,9 @@ const server = http.createServer(async (req, res) => {
       });
     }
     console.error(e);
-    send(res, 500, { title: 'Sunucu hatası', detail: (e as Error).message });
+    send(res, 500, { title: 'Sunucu hatası', detail: 'Sunucuda bir sorun oluştu. Biraz sonra tekrar deneyin.' });
   }
 });
 
+await auth.migrate();
 server.listen(config.port, () => console.log(`Prototip API http://localhost:${config.port}`));

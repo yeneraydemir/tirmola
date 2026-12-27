@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapLibre
 import Network
 import Observation
 
@@ -14,7 +15,8 @@ final class AppModel {
         return host.isEmpty ? "localhost" : host
         #endif
     }()
-    var apiBase = URL(string: "http://\(AppModel.serverHost):3000")!
+    static let apiBase = URL(string: "http://\(AppModel.serverHost):3000")!
+    var apiBase: URL { Self.apiBase }
     var tileBase = URL(string: "http://\(AppModel.serverHost):8080/")!
     var regionFile = "marmara.pmtiles"
 
@@ -30,8 +32,14 @@ final class AppModel {
     var theme: MapTheme { themeOverride ?? clockTheme }
 
     // Rota
-    var vehicle = VehicleProfile.tir
-    var avoidTolls = false
+    // Araç ve yol tercihi bir kez girilir, uygulama kapansa da saklanır.
+    var vehicle: VehicleProfile = UserDefaults.standard.data(forKey: "vehicle")
+        .flatMap { try? JSONDecoder().decode(VehicleProfile.self, from: $0) } ?? .tir {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(vehicle), forKey: "vehicle") }
+    }
+    var avoidTolls = UserDefaults.standard.bool(forKey: "avoidTolls") {
+        didSet { UserDefaults.standard.set(avoidTolls, forKey: "avoidTolls") }
+    }
     var maxDistanceKm = 5
     var queryVariant = "naive"
     var from: CLLocationCoordinate2D?
@@ -53,11 +61,61 @@ final class AppModel {
         return tileBase.appendingPathComponent(regionFile)
     }
 
-    var facilitiesURL: URL {
-        apiBase.appendingPathComponent("v1/facilities.geojson")
+    /// Tesis listesi üyelere özeldir: oturum anahtarıyla indirilir, harita yerel dosyadan okur.
+    private(set) var facilitiesURL: URL?
+    private static let facilitiesFile = URL.cachesDirectory.appendingPathComponent("facilities.geojson")
+
+    @ObservationIgnored private let account: AccountModel
+    @ObservationIgnored private var started = false
+
+    init(account: AccountModel) { self.account = account }
+
+    private func loadFacilities() async {
+        if FileManager.default.fileExists(atPath: Self.facilitiesFile.path) { facilitiesURL = Self.facilitiesFile }
+        while !Task.isCancelled, let token = account.token {
+            var request = URLRequest(url: apiBase.appendingPathComponent("v1/facilities.geojson"), timeoutInterval: 20)
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            if let (data, response) = try? await URLSession.shared.data(for: request) {
+                let status = (response as? HTTPURLResponse)?.statusCode
+                guard account.token == token else { return }
+                if status == 401 { account.sessionExpired(); return }
+                if status == 200, (try? data.write(to: Self.facilitiesFile, options: .atomic)) != nil {
+                    facilitiesURL = nil // aynı dosya yenilendi: harita yeniden okusun
+                    await Task.yield()
+                    facilitiesURL = Self.facilitiesFile
+                    return
+                }
+            }
+            try? await Task.sleep(for: .seconds(10))
+        }
     }
 
+    /// Çıkışta üyeye ait her şeyi temizler. İndirilen harita paketi kalır (kişisel değil, büyük).
+    func resetForSignOut() {
+        clearRoute()
+        manualStart = nil
+        facilitiesURL = nil
+        try? FileManager.default.removeItem(at: Self.facilitiesFile)
+        vehicle = .tir
+        avoidTolls = false
+    }
+
+    /// Üye içeri girince çağrılır: konum izni ve ağ istekleri tanıtım sırasında başlamaz.
     func start() async {
+        async let facilities: Void = loadFacilities()
+        if !started { startOnce(); started = true }
+        // Tema 06.00 ve 20.00 (İstanbul) sınırlarında değişir.
+        while !Task.isCancelled {
+            clockTheme = ThemeClock.theme()
+            try? await Task.sleep(for: .seconds(ThemeClock.secondsUntilNextBoundary()))
+        }
+        await facilities
+    }
+
+    private func startOnce() {
+        // Ücretsiz kullanıcı çevrim dışıyken yalnızca son görüntülediği bölgeyi görür:
+        // MapLibre ortam önbelleği 50 MB ile sınırlı, en eski tile'lar atılır.
+        MLNOfflineStorage.shared.setMaximumAmbientCacheSize(OfflinePolicy.ambientCacheBytes) { _ in }
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
             Task { @MainActor in self?.isOnline = online }
@@ -65,11 +123,6 @@ final class AppModel {
         monitor.start(queue: DispatchQueue(label: "net-monitor"))
         offlinePack.refreshLocalState(file: regionFile)
         location.start()
-        // Tema 06.00 ve 20.00 (İstanbul) sınırlarında değişir.
-        while !Task.isCancelled {
-            clockTheme = ThemeClock.theme()
-            try? await Task.sleep(for: .seconds(ThemeClock.secondsUntilNextBoundary()))
-        }
     }
 
     // MARK: Konum ve hedef seçimi
@@ -116,9 +169,13 @@ final class AppModel {
         defer { DebugLog.mark("rota isteği bitti plan=\(plan != nil) hata=\(errorMessage ?? "-")") }
         defer { isPlanning = false }
         do {
-            plan = try await RouteService(base: apiBase).plan(
+            let result = try await RouteService(base: apiBase, token: account.token).plan(
                 from: from, to: to, vehicle: vehicle, avoidTolls: avoidTolls,
                 maxDistanceKm: maxDistanceKm, query: queryVariant)
+            guard account.member != nil else { return }
+            plan = result
+        } catch is RouteService.Unauthorized {
+            account.sessionExpired()
         } catch let error as URLError {
             errorMessage = error.code == .timedOut
                 ? "Yol hesaplaması çok uzun sürdü. Tekrar deneyin."

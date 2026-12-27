@@ -4,7 +4,7 @@ import SwiftUI
 /// MapLibre Native (UIKit) sarmalayıcısı: PMTiles taban harita, kümelenen tesis katmanı, rota ve rota üstü tesisler.
 struct MapView: UIViewRepresentable {
     let styleURL: URL?
-    let facilitiesURL: URL
+    let facilitiesURL: URL?
     let plan: RoutePlan?
     let markers: [Marker]
     let onTap: (CLLocationCoordinate2D) -> Void
@@ -58,6 +58,7 @@ struct MapView: UIViewRepresentable {
         var styleRequestedAt = Date()
         private var renderedPlanID: ObjectIdentifier?
         private var renderedPlanCount = -1
+        private var renderedFacilitiesURL: URL?
         private var renderedMarkers: [Marker] = []
         static let categories: [(String, UIColor)] = ["akaryakit", "dinlenme_tesisi", "mola_alani", "tir_parki"]
             .map { ($0, CategoryColor.uiColor($0)) }
@@ -81,10 +82,11 @@ struct MapView: UIViewRepresentable {
         // MARK: Tesis katmanı (kümelenmiş)
 
         private func addFacilityLayers(to style: MLNStyle) {
-            let source = MLNShapeSource(identifier: "facilities", url: parent.facilitiesURL, options: [
+            let source = MLNShapeSource(identifier: "facilities", shapes: [], options: [
                 .clustered: true, .clusterRadius: 44, .maximumZoomLevelForClustering: 12,
             ])
             style.addSource(source)
+            renderedFacilitiesURL = nil
 
             let clusters = MLNCircleStyleLayer(identifier: "facilities-clusters", source: source)
             clusters.predicate = NSPredicate(format: "cluster == YES")
@@ -158,6 +160,12 @@ struct MapView: UIViewRepresentable {
                     a.title = m.title
                     map.addAnnotation(a)
                 }
+            }
+
+            if parent.facilitiesURL != renderedFacilitiesURL,
+               let source = map.style?.source(withIdentifier: "facilities") as? MLNShapeSource {
+                renderedFacilitiesURL = parent.facilitiesURL
+                if let url = parent.facilitiesURL { source.url = url }
             }
 
             // Rota açıkken genel tesis kümeleri gizlenir; yalnızca yol üstündeki duraklar kalır.

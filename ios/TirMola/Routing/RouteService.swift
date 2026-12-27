@@ -94,6 +94,8 @@ struct Stop: Identifiable, Sendable {
 /// Prototip istemci. Üretimde OpenAPI şemasından swift-openapi-generator ile üretilecek.
 struct RouteService: Sendable {
     let base: URL
+    let token: String?
+    struct Unauthorized: Error {}
 
     func plan(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, vehicle: VehicleProfile,
               avoidTolls: Bool, maxDistanceKm: Int, query: String) async throws -> RoutePlan {
@@ -104,12 +106,14 @@ struct RouteService: Sendable {
         }
         var req = URLRequest(url: base.appendingPathComponent("v1/routes"))
         req.httpMethod = "POST"
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try JSONEncoder().encode(Body(
             from: Point(lat: from.latitude, lon: from.longitude), to: Point(lat: to.latitude, lon: to.longitude),
             vehicle: vehicle, avoidTolls: avoidTolls, maxDistanceKm: maxDistanceKm, query: query))
         req.timeoutInterval = 30
         let (data, res) = try await URLSession.shared.data(for: req)
+        if (res as? HTTPURLResponse)?.statusCode == 401 { throw Unauthorized() }
         guard (res as? HTTPURLResponse)?.statusCode == 200 else {
             struct Problem: Decodable { let title: String; let detail: String? }
             let p = try? JSONDecoder().decode(Problem.self, from: data)

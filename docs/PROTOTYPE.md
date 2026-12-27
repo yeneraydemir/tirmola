@@ -116,3 +116,14 @@ Hedef kullanıcı: telefonla az uğraşmış TIR şoförü. Kurallar:
 - **Adlar:** "Mola alanı" → "Mola yeri", "Ücretli yolları kullanma" → "Ücretli yollara girme", "Temizle" → kapat (X), "Çevrim dışı" → "İnternet yok".
 
 Henüz yapılmayanlar (bilerek): adres/yer arama (üretimde birincil yol olacak; haritaya dokunmak yedek), sesli yönlendirme, kategori filtresi. Gerçek şoförlerle 5–6 kişilik kullanılabilirlik testi 1.0 öncesi şart.
+
+## Tanıtım ve üyelik (27 Ara 2026)
+
+- **Uygulama haritayla açılmaz.** Sıra: tanıtım → üyelik → harita. Kural `AppScreen` içinde ve birim testli; sunucu da `/v1/routes` ve `/v1/facilities.geojson` için oturum ister (401), yani kural yalnızca ekranda değil.
+- **Tanıtım:** üç sayfa, tek yolculuk; sayfa değiştikçe TIR yolda ilerler (yükseklik levhası → durak levhaları → varış). "Hareketi Azalt" açıksa animasyon yok. Bir kez gösterilir, üyelik ekranından "Tanıtıma dön" ile yeniden açılır.
+- **Üyelik:** ad, e-posta, şifre (en az 10 karakter). Şifre scrypt ile, oturum anahtarı SHA-256 özetiyle saklanır; oturum 60 gün. Yanlış girişte e-posta başına 15 dakikada 8 deneme. Telefonda anahtar Anahtar Zinciri'nde, yalnızca o cihazda.
+- **İzinler sonra:** konum izni ve ağ istekleri ancak üye içeri girince başlar.
+- **İnternet yokken** üye içeride kalır; yalnızca sunucu oturumu reddederse girişe dönülür.
+- **Hesabım (Ayarlar):** çıkış yap, hesabımı sil (App Store kuralı). Silince kullanıcı ve oturumları veri tabanından silinir.
+- Araç ölçüleri ve ücretli yol tercihi artık uygulama kapanınca da saklanıyor; çıkışta temizlenir.
+- **Yayın öncesi eksikler:** HTTPS, e-posta doğrulama, şifremi unuttum, Apple ile giriş, KVKK aydınlatma metni.

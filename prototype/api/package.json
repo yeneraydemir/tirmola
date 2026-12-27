@@ -5,6 +5,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node src/server.ts",
+    "test": "node --test src/*.test.ts",
     "seed": "node src/seed.ts",
     "regression": "node src/regression.ts",
     "bench": "node src/bench.ts",

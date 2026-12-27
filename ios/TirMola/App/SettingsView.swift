@@ -5,7 +5,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(AccountModel.self) private var account
     let lastStyleLoadMs: Int?
+    @State private var confirmDelete = false
 
     var body: some View {
         @Bindable var model = model
@@ -38,12 +40,36 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    if let member = account.member {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(member.name).font(.title3.weight(.semibold))
+                            Text(member.email).font(.body).foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 56)
+                    }
+                    Button("Çıkış yap") { account.logout() }.font(.title3).frame(minHeight: 48)
+                    Button("Hesabımı sil", role: .destructive) { confirmDelete = true }
+                        .font(.title3).frame(minHeight: 48).disabled(account.isBusy)
+                    if let error = account.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                } header: {
+                    Text("Hesabım").font(.headline)
+                }
+
+                Section {
                     NavigationLink("Prototip ayarları") {
                         DebugPanel(lastStyleLoadMs: lastStyleLoadMs, styleError: nil)
                     }
                 } footer: {
                     Text("Geliştirici için. Üretim sürümünde yer almaz.")
                 }
+            }
+            .alert("Hesabınız silinsin mi?", isPresented: $confirmDelete) {
+                Button("Hesabımı kalıcı olarak sil", role: .destructive) { Task { _ = await account.deleteAccount() } }
+                Button("Vazgeç", role: .cancel) {}
+            } message: {
+                Text("Adınız ve e-postanız sunucudan silinir. Bu işlem geri alınamaz.")
             }
             .navigationTitle("Ayarlar")
             .navigationBarTitleDisplayMode(.inline)

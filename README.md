@@ -8,6 +8,7 @@ TIR şoförleri için sade bir iPhone uygulaması: aracın ölçülerine uygun y
 
 ## Neler yapıyor
 
+- İlk açılışta kısa tanıtım, ardından üyelik; harita ve rota yalnızca üyelere açıktır
 - Haritada gidilecek yere dokunulur, "Buraya git" denir; başlangıç şoförün konumudur.
 - Yükseklik, ağırlık, uzunluk ve tehlikeli madde (ADR) bilgisine göre rota
 - "Ücretli yollara girme" kesin kuraldır; ücretsiz yol yoksa bunu söyler
@@ -63,9 +64,11 @@ open ios/TirMola.xcodeproj
 3. Telefonda Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu açık olsun.
 4. Uygulama yerel ağ ve konum izni isteyince izin verin.
 
+Üyelik bilgileri kendi bilgisayarınızdaki veri tabanında durur. Prototip sunucusu HTTPS kullanmaz: başka yerde kullandığınız bir şifreyi yazmayın.
+
 Harita sunucusuna ulaşılamazsa uygulama Apple haritasını gösterir ve arka planda yeniden dener. `setup-ios.sh`, Premium özellikleri (indirilen harita) denemeniz için açık başlatır; `ios/Config/Local.xcconfig` içinden kapatabilirsiniz.
 
-`start.sh` 3000 ve 8080 portlarını yerel ağınıza açar ve kimlik doğrulaması yoktur. Yalnızca güvendiğiniz ağda çalıştırın.
+`start.sh` 3000 ve 8080 portlarını yerel ağınıza açar ve bağlantı şifrelenmez. Rota ve tesis listesi üyelik ister, harita dosyası istemez. Yalnızca güvendiğiniz ağda çalıştırın.
 
 ## Yapı
 
@@ -80,7 +83,7 @@ Harita sunucusuna ulaşılamazsa uygulama Apple haritasını gösterir ve arka p
 ## Testler
 
 ```bash
-cd prototype/api && npm run typecheck && npm run regression
+cd prototype/api && npm run typecheck && npm test && npm run regression   # ./start.sh açıkken
 cd ../../ios && xcodebuild test -scheme TirMola -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
