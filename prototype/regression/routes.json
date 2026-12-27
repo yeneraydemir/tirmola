@@ -1,0 +1,134 @@
+{
+  "_not": "Prototip regresyon seti (Marmara). Valhalla köprü adlarını değil yol numaralarını (O-2, O-7) döndürdüğü için kontroller ada göre değil, geçiş noktasına uzaklığa göre yapılır. avoid: rota bu noktaların radius_m yakınından GEÇMEMELİ (ağır vasıta yasağı). expect: geçmesi beklenir (uyarı üretir). Koordinatlar yaklaşık.",
+  "cases": [
+    {
+      "id": "gebze-osb_ambarli",
+      "title": "Gebze OSB → Ambarlı Limanı (Asya → Avrupa, Boğaz geçişi)",
+      "from": {
+        "lat": 40.8195,
+        "lon": 29.4705
+      },
+      "to": {
+        "lat": 40.9725,
+        "lon": 28.689
+      },
+      "avoid": [
+        "15 Temmuz Şehitler Köprüsü",
+        "Fatih Sultan Mehmet Köprüsü",
+        "Avrasya Tüneli"
+      ],
+      "expect": [
+        "Yavuz Sultan Selim Köprüsü"
+      ]
+    },
+    {
+      "id": "hadimkoy_tuzla",
+      "title": "Hadımköy → Tuzla (Avrupa → Asya)",
+      "from": {
+        "lat": 41.115,
+        "lon": 28.63
+      },
+      "to": {
+        "lat": 40.83,
+        "lon": 29.3
+      },
+      "avoid": [
+        "15 Temmuz Şehitler Köprüsü",
+        "Fatih Sultan Mehmet Köprüsü",
+        "Avrasya Tüneli"
+      ],
+      "expect": [
+        "Yavuz Sultan Selim Köprüsü"
+      ]
+    },
+    {
+      "id": "tuzla_bursa-osb",
+      "title": "Tuzla → Bursa OSB (Osmangazi Köprüsü beklenir)",
+      "from": {
+        "lat": 40.83,
+        "lon": 29.3
+      },
+      "to": {
+        "lat": 40.218,
+        "lon": 28.984
+      },
+      "avoid": [],
+      "expect": [
+        "Osmangazi Köprüsü"
+      ]
+    },
+    {
+      "id": "tuzla_bursa-osb_no-toll",
+      "title": "Tuzla → Bursa OSB, ücretli yol yasak (körfez çevresinden, İzmit üzerinden)",
+      "from": {
+        "lat": 40.83,
+        "lon": 29.3
+      },
+      "to": {
+        "lat": 40.218,
+        "lon": 28.984
+      },
+      "avoidTolls": true,
+      "avoid": [
+        "Osmangazi Köprüsü"
+      ],
+      "expect": [],
+      "tollFree": true
+    },
+    {
+      "id": "dilovasi_adapazari",
+      "title": "Dilovası OSB → Adapazarı (TEM / Anadolu Otoyolu)",
+      "from": {
+        "lat": 40.78,
+        "lon": 29.53
+      },
+      "to": {
+        "lat": 40.78,
+        "lon": 30.4
+      },
+      "avoid": [],
+      "expect": []
+    },
+    {
+      "id": "corlu_kapikule",
+      "title": "Çorlu → Kapıkule Sınır Kapısı",
+      "from": {
+        "lat": 41.16,
+        "lon": 27.8
+      },
+      "to": {
+        "lat": 41.713,
+        "lon": 26.36
+      },
+      "avoid": [],
+      "expect": []
+    }
+  ],
+  "crossings": {
+    "15 Temmuz Şehitler Köprüsü": {
+      "lat": 41.0454,
+      "lon": 29.0341,
+      "radius_m": 400
+    },
+    "Fatih Sultan Mehmet Köprüsü": {
+      "lat": 41.091,
+      "lon": 29.061,
+      "radius_m": 400
+    },
+    "Avrasya Tüneli": {
+      "lat": 41.002,
+      "lon": 28.993,
+      "radius_m": 600
+    },
+    "Yavuz Sultan Selim Köprüsü": {
+      "lat": 41.2016,
+      "lon": 29.1118,
+      "radius_m": 800
+    },
+    "Osmangazi Köprüsü": {
+      "lat": 40.742,
+      "lon": 29.514,
+      "radius_m": 600
+    }
+  }
+}

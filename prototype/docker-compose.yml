@@ -1,0 +1,34 @@
+name: tirmola-proto
+services:
+  db:
+    image: imresamu/postgis:17-3.5   # çok mimarili (arm64) PostGIS
+    environment:
+      POSTGRES_USER: tirmola
+      POSTGRES_PASSWORD: tirmola_dev
+      POSTGRES_DB: tirmola
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tirmola"]
+      interval: 5s
+      retries: 20
+
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    ports: ["127.0.0.1:8002:8002"]
+    volumes:
+      - ./data/valhalla:/custom_files
+    environment:
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: "False"
+      build_elevation: "False"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_transit: "False"
+      server_threads: "4"
+      serve_tiles: "True"
+
+volumes:
+  pgdata:

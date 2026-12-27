@@ -1,0 +1,55 @@
+name: TirMola
+options:
+  bundleIdPrefix: com.artegama
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: 7.1.0
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  TirMola:
+    type: application
+    platform: iOS
+    sources: [TirMola]
+    scheme:
+      testTargets: [TirMolaTests]
+    dependencies:
+      - package: MapLibre
+    info:
+      path: TirMola/Info.plist
+      properties:
+        CFBundleDisplayName: TırMola
+        TMServerHost: $(SERVER_HOST)
+        TMPremiumUnlocked: $(PREMIUM_UNLOCKED)
+        NSLocalNetworkUsageDescription: "Harita ve yol bilgisi, aynı ağdaki sunucudan alınır."
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: "Yola çıkacağınız yeri bulmak için konumunuz kullanılır."
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        # Markadan bağımsız Bundle ID (Açık sorular #20).
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+  TirMolaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [TirMolaTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TirMola

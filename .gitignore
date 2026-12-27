@@ -1,0 +1,15 @@
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+# Kişisel iOS ayarları (imza ekibi, Mac adı); ./setup-ios.sh üretir
+ios/Config/Local.xcconfig
+# Büyük harita ve rota verisi, paketler (sembolik bağ da olabilir)
+prototype/data
+node_modules
+*.log
+.env
+.claude/
+# İç doküman: iş planı, fiyatlar, güvenlik ayrıntıları. Bilerek yayımlanmaz.
+docs/ARCHITECTURE.md

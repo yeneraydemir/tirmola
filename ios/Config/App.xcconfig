@@ -1,0 +1,9 @@
+// Herkes için ortak varsayılanlar. Kişisel değerleri Local.xcconfig'e yazın (git'e girmez);
+// ./setup-ios.sh o dosyayı oluşturur.
+APP_BUNDLE_ID = com.artegama.rota.proto
+// Telefonda denerken sunucuların çalıştığı Mac'in adı, ör. Mac-Adi.local
+SERVER_HOST = localhost
+// YES: uygulama Premium açık başlar (deneme için)
+PREMIUM_UNLOCKED = NO
+
+#include? "Local.xcconfig"
