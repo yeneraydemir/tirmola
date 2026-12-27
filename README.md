@@ -91,7 +91,7 @@ cd ../../ios && xcodebuild test -scheme TirMola -destination 'platform=iOS Simul
 
 ## Lisans ve veri
 
-Kod [MIT](LICENSE) lisanslıdır. Harita, yol ve tesis verileri bu depoda yer almaz; betikler onları indirir ve kendi lisansları geçerlidir:
+Kod [MIT](LICENSE) lisanslıdır. Harita, yol ve tesis verileri bu depoda yer almaz; betikler onları indirir ve kendi lisansları geçerlidir. Tek istisna tanıtım görselidir (`Hero.imageset`, `hero.json`): © OpenStreetMap katkıcıları, MIT kapsamında değildir.
 
 - © [OpenStreetMap](https://www.openstreetmap.org/copyright) katkıcıları, ODbL. Bu verilerle bir uygulama yayımlarsanız kaynağı göstermeniz gerekir.
 - Türkiye kesiti: [Geofabrik](https://download.geofabrik.de). Harita dosyası ve stil: [Protomaps](https://protomaps.com).
