@@ -103,7 +103,7 @@ Uçtan uca `POST /v1/routes` (rota + kısıtlama + tesis + 30 tesis sapması, 5 
 
 ## Sade arayüz (12 Ara 2026)
 
-> Görsel ayrıntılar 27 Ara 2026'da yenilendi (sondaki bölüm); buradaki akış ve dil kuralları geçerlidir.
+> Akış ve görünüm 27 Ara 2026'da baştan yazıldı (sondaki "Yeni arayüz"). Buradan yalnızca dil ve durak gruplama kuralları geçerlidir.
 
 Hedef kullanıcı: telefonla az uğraşmış TIR şoförü. Kurallar:
 
@@ -113,9 +113,9 @@ Hedef kullanıcı: telefonla az uğraşmış TIR şoförü. Kurallar:
 - **Duraklar, tesisler değil.** Rota üzerinde 600 m içindeki akaryakıt + TIR parkı + lokanta tek satır olur; ad olarak tesis ya da TIR parkı adı, altında hizmetler ("TIR parkı · Dinlenme tesisi · Akaryakıt"). Simge önceliği: TIR parkı > dinlenme > akaryakıt > mola yeri. İlk 1 km gösterilmez. Mesafe "12 km sonra", 1 km altı "600 m sonra" ("0 km ileride" hatası buydu: başlangıca yakın tesisler yuvarlanıyordu).
 - **Rota açıkken** genel tesis kümeleri (turuncu sayılı daireler) gizlenir; haritada yalnızca listedeki duraklar, türüne göre renkli.
 - **Büyük dokunma alanları:** düğmeler en az 56–64 pt, satırlar 68 pt, yazılar title3 ve üstü. Ayarlar düğmesi simge + "Ayarlar" yazısı.
-- **Ayarlar yalnızca "Aracım"** (yükseklik, ağırlık, uzunluk büyük − / + düğmeleriyle; "Tehlikeli madde taşıyorum (ADR)") ve **"Ücretli yollara girme"**. Kapatınca açık rota yeni bilgilerle yeniden hesaplanır. Prototip ölçümleri "Prototip ayarları" alt sayfasında (üretimde kalkacak).
+- **Ayarlar yalnızca "Aracım"** (yükseklik, ağırlık, uzunluk büyük − / + düğmeleriyle; "Tehlikeli madde taşıyorum (ADR)") ve **"Ücretli yoldan kaçın"**. Kapatınca açık rota yeni bilgilerle yeniden hesaplanır. Prototip ölçümleri "Prototip ayarları" alt sayfasında (üretimde kalkacak).
 - **Hata mesajları ne yapılacağını söyler:** "Ücretli yollara girmeden bu yere gidilemiyor. Ayarlardan … kapatıp tekrar deneyin." ya da "Bu noktaya TIR ile gidilebilecek bir yol bulunamadı. Haritada yola daha yakın bir yer seçin." Ücretli yol kapalıyken artık ücretli yoldan söz edilmiyor. Her hatada büyük "Tekrar dene" ve "Kapat".
-- **Adlar:** "Mola alanı" → "Mola yeri", "Ücretli yolları kullanma" → "Ücretli yollara girme", "Temizle" → kapat (X), "Çevrim dışı" → "İnternet yok".
+- **Adlar:** "Mola alanı" → "Mola yeri", "Ücretli yolları kullanma" → "Ücretli yoldan kaçın", "Temizle" → kapat (X), "Çevrim dışı" → "İnternet yok".
 
 Henüz yapılmayanlar (bilerek): sesli yönlendirme, kategori filtresi. Gerçek şoförlerle 5–6 kişilik kullanılabilirlik testi 1.0 öncesi şart.
 
@@ -145,3 +145,33 @@ Henüz yapılmayanlar (bilerek): sesli yönlendirme, kategori filtresi. Gerçek 
 - **Gizlilik:** aranan metin ve konum istek gövdesinde gider, adres satırında değil; sunucu saklamaz. Son 8 arama yalnızca telefonda tutulur, silinebilir.
 - **Kuş uçuşu mesafe** arama sonuçlarında gösterilmez: Hadımköy düz çizgi 68 km, TIR yolu 126 km.
 - **Eksik:** sokak ve kapı numarası, posta kodu, internetsiz arama, Marmara dışı. `REGION=turkey` için `BBOX` ortam değişkeni de verilmelidir.
+
+## Telefonda en fazla 500 MB (27 Ara 2026)
+
+Ürün kuralı: uygulama telefonda hiçbir zaman 500 MB'ı geçmez.
+
+- Yayın sürümü 12 MB (sıkıştırılmış 4,4 MB). Harita, rota ve arama verisi sunucudadır; kapsam büyüyünce uygulama büyümez.
+- 100 MB uygulamaya ve geçici kayıtlara ayrılır (harita önbelleği 50 MB, ağ önbelleği 10 MB sınırlı). İndirilen haritaların toplamı en fazla 400 MB (`OfflinePolicy.packBudgetBytes`).
+- İndirme başlamadan boyuta bakılır; dosya bildirilenden büyük gelirse kesilir. Güncellemede eski ve yeni sürüm birlikte sığmıyorsa önce eskisi silinir; bu durumda indirme yarım kalırsa harita yeniden indirilmelidir. Yarım dosyalar açılışta temizlenir.
+- **Sonucu:** tüm Türkiye tek paket olamaz (z14 861 MB, z13 462 MB). İnternetsiz harita bölge bölge sunulmalı; her bölge 200 MB'ın altında tutulursa ikisi birlikte sığar ve güncellemede silmek gerekmez. Marmara (239 MB) bunun üstünde: binalar ya da z15 çıkarılmalı.
+
+## Yeni arayüz (27 Ara 2026)
+
+Önceki sürüm haritayla açılıyor, seçim için haritaya dokunmayı ve küçük kartları bilmeyi gerektiriyordu. Yeni düzen liste ve büyük düğme üzerine kurulu; harita yardımcıdır.
+
+| Yer | Ne var |
+|---|---|
+| **Ana sayfa** | "Nereye gidiyorsunuz?" alanı, "En yakını bul" için dört levha düğmesi, kayıtlı duraklar ve son gidilen yerler |
+| **Harita** | Üstte tür seçimi (TIR parkıyla başlar), dokununca tek kart |
+| **Aracım** | Araç türü, ölçüler, ADR, ücretli yol, hesap |
+| **Yol ekranı** | Harita, süre / yol / varış, "Ücretli yoldan kaçın", yol çizgisi üzerinde sırayla duraklar |
+
+- **Yer seçmek = gitmek.** Aramada, yakındakilerde ve kayıtlılarda satıra dokununca yol hemen açılır; ara onay kartı yok. Yalnızca haritada (yanlış dokunuş kolay) "Buraya git" sorulur.
+- **En yakını bul:** `POST /v1/nearby`, kuş uçuşu en yakın 24 aday için TIR yoluyla km ve dakika hesaplar, süreye göre ilk 12'yi verir. Sunucuya ulaşılamazsa telefondaki listeden kuş uçuşu gösterilir ve bu yazılır.
+- **Çıkış yeri** konumdur; yol ekranındaki "Değiştir" ile yazılabilir. Konum yoksa nedeni ve "Çıkış yerini yaz" görünür.
+- **Ad:** "Ücretli yollara girme" kapalı anahtarla "giriş kapalı" diye okunabiliyordu; "Ücretli yoldan kaçın" oldu. Anahtarlarda satırın tamamı dokunulabilir.
+- **Araç türleri** ölçüleri yasal üst sınırlardan doldurur: TIR 16,5 m / 40 t, kamyon + römork 18,75 m / 40 t, kamyon 12 m / 32 t; yükseklik 4,0 m.
+- **Görünüm:** tek renk (levha mavisi). Simgeler yol levhası gibi: TIR parkı mavi zeminde P, diğerleri mavi çerçeveli beyaz. Harita ve listelerde aynı levha kullanılır (`SignPlate`).
+- **Tanıtım** iki ekrandır: ne yapar, aracınız hangisi.
+
+**Eksik:** sesli, adım adım yönlendirme yok; yol ekranı yola çıktıktan sonra ilerlemez.

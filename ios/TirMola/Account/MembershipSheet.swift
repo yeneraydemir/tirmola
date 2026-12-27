@@ -77,7 +77,7 @@ struct MembershipSheet: View {
                     }
 
                     if !isLogin {
-                        Text("Adınız ve e-postanız yalnızca hesabınız için kullanılır. Hesabınızı Ayarlar'dan silebilirsiniz.")
+                        Text("Adınız ve e-postanız yalnızca hesabınız için kullanılır. Hesabınızı Aracım sekmesinden silebilirsiniz.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -105,45 +105,6 @@ struct MembershipSheet: View {
         Task {
             if isLogin { await account.login(email: email, password: password) }
             else { await account.register(name: name, email: email, password: password) }
-        }
-    }
-}
-
-/// Üyenin kaydettiği duraklar.
-struct SavedStopsView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(AccountModel.self) private var account
-    @Environment(\.dismiss) private var dismiss
-    let onSelect: (MapFacility) -> Void
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if account.saved.isEmpty {
-                    ContentUnavailableView("Henüz kayıtlı durak yok", systemImage: "bookmark",
-                                           description: Text("Haritada bir durağa dokunup Kaydet'e basın."))
-                } else {
-                    List {
-                        ForEach(account.saved) { f in
-                            Button { dismiss(); onSelect(f) } label: {
-                                HStack(spacing: 14) {
-                                    CategoryIcon(category: f.category)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(f.title).font(.headline).foregroundStyle(Color(uiColor: .label))
-                                        if let d = model.detail(of: f, at: f.coordinate) { Text(d).font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel)) }
-                                    }
-                                }
-                                .frame(minHeight: 52)
-                            }
-                        }
-                        .onDelete { offsets in
-                            for f in offsets.map({ account.saved[$0] }) { account.toggleSaved(f) }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Kaydettiklerim").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
         }
     }
 }

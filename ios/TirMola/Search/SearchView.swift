@@ -12,7 +12,8 @@ struct SearchHit: Codable, Identifiable, Equatable, Sendable {
     let facilityId: Int?
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
-    var facility: MapFacility? { facilityId.map { MapFacility(id: $0, name: name, category: kind, lon: lon, lat: lat) } }
+    var facility: MapFacility? { facilityId.map { MapFacility(id: $0, name: name, category: kind, area: context.isEmpty ? nil : context, lon: lon, lat: lat) } }
+    var place: Place { Place(coordinate: coordinate, facility: facility, name: name, note: subtitle) }
 
     var kindTitle: String {
         switch kind {
@@ -38,8 +39,6 @@ struct SearchHit: Codable, Identifiable, Equatable, Sendable {
         default: FacilityCategory.symbol(kind)
         }
     }
-    /// Seçince haritanın yakınlığı: il uzaktan, mahalle yakından.
-    var zoom: Double { kind == "il" ? 9.5 : kind == "ilce" ? 11 : 13 }
     var subtitle: String { context.isEmpty ? kindTitle : "\(kindTitle) · \(context)" }
 }
 
@@ -78,6 +77,8 @@ final class SearchModel {
         state = hits.isEmpty ? .nothing : .results(hits)
     }
 
+    func reset() { state = .idle }
+
     func remember(_ hit: SearchHit) {
         recent = Array(([hit] + recent.filter { $0.id != hit.id }).prefix(8))
         store.set(try? JSONEncoder().encode(recent), forKey: Self.key)
@@ -89,21 +90,24 @@ final class SearchModel {
     }
 }
 
-/// "Nereye?" ekranı: yaz, dokun. Boşken son aramalar.
+/// Yaz, dokun: gidilecek yerse yol hemen açılır. Boşken son aramalar.
 struct SearchView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var search = SearchModel(base: AppModel.apiBase)
+    let purpose: Purpose
+    enum Purpose: String, Identifiable { case destination, origin; var id: String { rawValue } }
     @State private var text = ""
     @State private var attempt = 0
     @FocusState private var focused: Bool
+
+    private var search: SearchModel { model.search }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField(model.start == nil ? "Nereden çıkıyorsunuz?" : "Nereye gidiyorsunuz?", text: $text)
+                    TextField(purpose == .origin ? "Nereden çıkıyorsunuz?" : "Nereye gidiyorsunuz?", text: $text)
                         .focused($focused).autocorrectionDisabled().submitLabel(.search)
                         .onSubmit { if case .results(let hits) = search.state, let first = hits.first { choose(first) } }
                     if !text.isEmpty {
@@ -113,23 +117,29 @@ struct SearchView: View {
                         .buttonStyle(.plain).accessibilityLabel("Yazıyı sil")
                     }
                 }
-                .font(.body).padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 54)
-                .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .font(.title3).padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 58)
+                .background(Design.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .contentShape(Rectangle()).onTapGesture { focused = true }
                 Button("Vazgeç") { dismiss() }.font(.body).frame(minWidth: 72, minHeight: 48)
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.top, 20).padding(.bottom, 10)
             content
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Design.page)
         .task(id: "\(attempt)|\(text)") { await search.search(text, near: model.start) }
-        .onAppear { focused = true }
+        .onAppear { search.reset(); focused = true }
     }
 
     @ViewBuilder private var content: some View {
         switch search.state {
         case .idle:
             List {
+                if purpose == .origin, model.canUseLocation {
+                    Button { model.setOrigin(nil); dismiss() } label: {
+                        Label("Bulunduğum yer", systemImage: "location.fill").font(.headline).frame(minHeight: 56)
+                    }
+                    .listRowBackground(Design.page)
+                }
                 if !search.recent.isEmpty {
                     Section {
                         ForEach(search.recent) { row($0, recent: true) }
@@ -142,17 +152,17 @@ struct SearchView: View {
                     }
                 } else {
                     Text("İlçe, mahalle, sanayi bölgesi, liman ya da tesis adı yazın.\nÖrneğin: Gebze, Hadımköy, Ambarlı limanı")
-                        .font(.body).foregroundStyle(.secondary).listRowSeparator(.hidden)
+                        .font(.body).foregroundStyle(.secondary).listRowSeparator(.hidden).listRowBackground(Design.page)
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.plain).scrollContentBackground(.hidden)
         case .searching:
             ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
             Spacer()
         case .results(let hits):
-            List(hits) { row($0, recent: false) }.listStyle(.plain).scrollDismissesKeyboard(.immediately)
+            List(hits) { row($0, recent: false) }.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
         case .nothing:
-            message("Bulunamadı", "Farklı yazmayı deneyin ya da yeri haritada gösterin. Şimdilik yalnızca Marmara bölgesi var.")
+            message("Bulunamadı", "Farklı yazmayı deneyin. Şimdilik yalnızca Marmara bölgesi var.")
         case .failed:
             message("Arama yapılamadı", "İnternet bağlantınızı kontrol edin.") {
                 Button("Tekrar dene") { attempt += 1 }.buttonStyle(SecondaryButton()).frame(maxWidth: 220)
@@ -173,10 +183,10 @@ struct SearchView: View {
     private func row(_ hit: SearchHit, recent: Bool) -> some View {
         Button { choose(hit) } label: {
             HStack(spacing: 14) {
-                if hit.facilityId != nil { CategoryIcon(category: hit.kind, size: 40) } else {
+                if hit.facilityId != nil { SignPlate(category: hit.kind, size: 40) } else {
                     Image(systemName: recent ? "clock" : hit.symbol).font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color(uiColor: .secondaryLabel)).frame(width: 40, height: 40)
-                        .background(Color(uiColor: .secondarySystemFill), in: Circle()).accessibilityHidden(true)
+                        .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous)).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(hit.name).font(.headline).lineLimit(2)
@@ -186,13 +196,12 @@ struct SearchView: View {
             }
             .frame(minHeight: 52).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowButton()).listRowBackground(Design.page)
         .accessibilityElement(children: .combine)
     }
 
     private func choose(_ hit: SearchHit) {
-        search.remember(hit)
-        model.select(hit)
+        if purpose == .origin { model.setOrigin(hit.place) } else { search.remember(hit); model.go(to: hit.place) }
         dismiss()
     }
 }

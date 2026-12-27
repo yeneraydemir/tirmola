@@ -99,7 +99,7 @@ export async function deleteAccount(user: User) {
 
 export async function savedFacilities(user: User) {
   const { rows } = await pool.query(
-    `SELECT f.id::int, f.name, f.category, ST_X(f.location::geometry) AS lon, ST_Y(f.location::geometry) AS lat
+    `SELECT f.id::int, f.name, f.category, concat_ws(', ', f.ilce, f.il) AS area, ST_X(f.location::geometry) AS lon, ST_Y(f.location::geometry) AS lat
        FROM saved_facilities s JOIN facilities f ON f.id = s.facility_id
       WHERE s.user_id = $1 ORDER BY s.saved_at DESC LIMIT 500`, [user.id]);
   return rows;

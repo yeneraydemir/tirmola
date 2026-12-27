@@ -12,7 +12,7 @@ TIR şoförleri için sade bir iPhone uygulaması: aracın ölçülerine uygun y
 - Haritada gidilecek yere dokunulur, "Buraya git" denir; başlangıç şoförün konumudur.
 - İlçe, mahalle, köy, sanayi bölgesi, liman ve tesis arama; Türkçe harf ve küçük yazım hataları sorun olmaz
 - Yükseklik, ağırlık, uzunluk ve tehlikeli madde (ADR) bilgisine göre rota
-- "Ücretli yollara girme" kesin kuraldır; ücretsiz yol yoksa bunu söyler
+- "Ücretli yoldan kaçın" kesin kuraldır; ücretsiz yol yoksa bunu söyler
 - Durakları gidiş yönüne göre seçer: karşı şeritteki tesis listelenmez, "Yol üstünde" ya da "+2 km sapma" yazar
 - İndirilebilen harita paketi, gündüz ve gece görünümü
 

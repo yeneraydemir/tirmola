@@ -41,8 +41,8 @@ final class AccountModel {
         }
         var text: String {
             switch self {
-            case .sessionExpired: "Oturumunuzun süresi doldu. Harita ve rota girişsiz de çalışır."
-            default: "Kaydettiğiniz duraklar hesabınızda tutulur, telefon değiştirseniz de kaybolmaz. Harita ve rota için üyelik gerekmez."
+            case .sessionExpired: "Oturumunuzun süresi doldu. Harita ve yol girişsiz de çalışır."
+            default: "Kaydettiğiniz duraklar hesabınızda tutulur, telefon değiştirseniz de kaybolmaz. Harita ve yol için üyelik gerekmez."
             }
         }
     }
@@ -102,11 +102,6 @@ final class AccountModel {
         if member != nil { return true }
         prompt = reason
         return false
-    }
-
-    /// Başka bir sayfa kapanırken açılacaksa kısa süre bekler; iki sayfa aynı anda sunulamaz.
-    func askLater(_ reason: Prompt) {
-        Task { try? await Task.sleep(for: .milliseconds(600)); prompt = reason }
     }
 
     func takeOpenSavedRequest() -> Bool { defer { openSavedAfterLogin = false }; return openSavedAfterLogin }

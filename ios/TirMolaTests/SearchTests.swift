@@ -23,13 +23,11 @@ struct SearchTests {
 
     @Test func choosingResultFillsDestination() {
         let model = AppModel()
-        model.manualStart = .init(latitude: 40.83, longitude: 29.3)
-        model.select(hit("p1"))
-        #expect(model.selected?.title == "Gebze")
-        #expect(model.selected?.note == "İlçe · Kocaeli")
-        model.confirmSelection()
-        #expect(model.destinationName == "Gebze")
-        model.clearRoute()
+        model.setOrigin(Place(coordinate: .init(latitude: 40.83, longitude: 29.3)))
+        model.go(to: hit("p1").place)
+        #expect(model.destination?.title == "Gebze")
+        #expect(model.destination?.note == "İlçe · Kocaeli")
+        model.closeRoute()
     }
 
     @Test func facilityResultCanBeSaved() {

@@ -3,8 +3,6 @@ import SwiftUI
 /// Prototip ölçüm ve deneme paneli. Üretim uygulamasına girmez.
 struct DebugPanel: View {
     @Environment(AppModel.self) private var model
-    let lastStyleLoadMs: Int?
-    let styleError: String?
 
     var body: some View {
         @Bindable var model = model
@@ -12,7 +10,7 @@ struct DebugPanel: View {
                 Section("Harita kaynağı") {
                     LabeledContent("PMTiles", value: model.pmtilesURL.isFileURL ? "Yerel dosya" : "CDN (HTTP aralık)")
                     Text(model.pmtilesURL.absoluteString).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
-                    if let ms = lastStyleLoadMs { LabeledContent("Stil yükleme", value: "\(ms) ms") }
+                    if let ms = model.lastStyleLoadMs { LabeledContent("Stil yükleme", value: "\(ms) ms") }
                     LabeledContent("Mod", value: modeTitle(model.mapMode))
                 }
 
@@ -39,8 +37,8 @@ struct DebugPanel: View {
                     if let t = model.plan?.timings {
                         ForEach(t.sorted(by: { $0.key < $1.key }), id: \.key) { LabeledContent($0.key, value: "\($0.value) ms") }
                     }
-                    Button("Rotayı yeniden hesapla") { model.replanIfNeeded() }
-                        .disabled(model.from == nil || model.to == nil)
+                    Button("Rotayı yeniden hesapla") { model.replan() }
+                        .disabled(model.destination == nil)
                 }
 
                 Section("Tema") {
@@ -73,6 +71,7 @@ private struct OfflinePackRow: View {
 
     var body: some View {
         let pack = model.offlinePack
+        LabeledContent("Kullanılan alan", value: "\(pack.usedBytes.formatted(.byteCount(style: .file))) / \(OfflinePolicy.packBudgetBytes.formatted(.byteCount(style: .file)))")
         switch pack.state {
         case .idle, .failed:
             if case .failed(let message) = pack.state {

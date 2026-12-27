@@ -1,94 +1,67 @@
 import SwiftUI
 
-/// İlk açılış: gerçek haritanın üstünde iki kısa ekran ve araç ölçüleri. Her an atlanabilir, üyelik istemez.
+/// İlk açılış, iki ekran: uygulama ne yapar, aracınız hangisi. Üyelik istemez.
 struct OnboardingView: View {
     let onFinish: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step = 0
     @State private var drawn = false
+    @State private var stopsVisible = false
 
     var body: some View {
         ZStack {
             Design.ink.ignoresSafeArea()
-            if step < 2 { story } else { vehicle }
+            if step == 0 { welcome.transition(.opacity) } else { vehicle.transition(.opacity) }
         }
         .foregroundStyle(.white)
-        .tint(Color(red: 0.36, green: 0.61, blue: 1))
+        .tint(Color(red: 0.478, green: 0.69, blue: 1))
         .preferredColorScheme(.dark)
         .onAppear { withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.8).delay(0.3)) { drawn = true } }
+        .task { try? await Task.sleep(for: .seconds(reduceMotion ? 0 : 1.6)); stopsVisible = true }
     }
 
-    private var story: some View {
-        VStack(spacing: 0) {
-            HeroMap(drawn: drawn, showsStops: step == 1)
-                .overlay(alignment: .topTrailing) {
-                    Button("Atla") { onFinish() }
-                        .font(.body.weight(.semibold)).frame(minWidth: 64, minHeight: 44)
-                        .floatingControl().padding(.trailing, 16).padding(.top, 60)
-                }
-            // İki metin üst üste: alanın yüksekliği adımla değişmez, harita ve rota yerinden oynamaz.
-            ZStack(alignment: .topLeading) {
-                caption("TIR'ınıza uygun yol", "Aracınızın yüksekliğine, ağırlığına ve ağır vasıta yasaklarına göre rota.", visible: step == 0)
-                caption("Duraklar yolunuzda", "TIR parkı, dinlenme tesisi ve akaryakıta kaç kilometre kaldığını görün.", visible: step == 1)
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HeroMap(drawn: drawn, showsStops: stopsVisible)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("TIR'ınıza uygun yol,\nyol üstünde duraklar").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text("Gideceğiniz yeri yazın. Yolu, TIR parklarını, yemek ve akaryakıt duraklarını sırayla görün.")
+                    .font(.title3).foregroundStyle(.white.opacity(0.75))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24)
-            footer(button: "Devam", note: "Üye olmadan kullanabilirsiniz.") { advance() }
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 24)
+            footer(button: "Başla", note: "Üye olmadan kullanabilirsiniz.") {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { step = 1 }
+            }
         }
         .ignoresSafeArea(edges: .top)
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 30).onEnded { drag in
-            guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-            if drag.translation.width < 0 { advance() } else if step > 0 { withAnimation { step -= 1 } }
-        })
-    }
-
-    private func caption(_ title: String, _ text: String, visible: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-            Text(text).font(.title3).foregroundStyle(.white.opacity(0.72))
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .opacity(visible ? 1 : 0).accessibilityHidden(!visible)
     }
 
     private var vehicle: some View {
         @Bindable var model = model
         return VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Aracınızın ölçüleri").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                    Text("Yol bu ölçülere göre seçilir. Standart TIR ölçüleri hazır; farklıysa değiştirin.")
-                        .font(.title3).foregroundStyle(.white.opacity(0.72))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Aracınız hangisi?").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    Text("Yol, aracınızın ölçülerine göre seçilir.").font(.title3).foregroundStyle(.white.opacity(0.75))
+                    VehiclePicker(vehicle: $model.vehicle).padding(.top, 16)
                     VStack(spacing: 0) { VehicleRows(vehicle: $model.vehicle) }
-                        .padding(.horizontal, 18).padding(.vertical, 6)
-                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .padding(.top, 18)
+                        .padding(.horizontal, 16).padding(.vertical, 6).panel()
                 }
                 .padding(.horizontal, 24).padding(.top, 36)
             }
             .scrollBounceBehavior(.basedOnSize)
-            footer(button: "Haritayı aç", note: "Ayarlardan istediğiniz zaman değiştirebilirsiniz.") { onFinish() }
+            footer(button: "Tamam", note: "Aracım sekmesinden değiştirebilirsiniz.", action: onFinish)
         }
-        .transition(.opacity)
     }
 
     private func footer(button: String, note: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 14) {
-            HStack(spacing: 7) {
-                ForEach(0..<3, id: \.self) { i in
-                    Circle().fill(.white.opacity(i == step ? 1 : 0.28)).frame(width: 7, height: 7)
-                }
-            }
-            .accessibilityElement().accessibilityLabel("Adım \(step + 1) / 3")
             Button(button, action: action).buttonStyle(PrimaryButton())
-            Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center)
+            Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.65)).multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 12)
+        .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 12)
     }
-
-    private func advance() { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { step += 1 } }
 }
 
 /// Uygulamanın kendi gece haritası (HeroExporter üretir) ve üstünde çizilen gerçek bir rota.
@@ -123,10 +96,10 @@ private struct HeroMap: View {
                     }
                     ForEach(Array(overlay.stops.enumerated()), id: \.offset) { i, stop in
                         HStack(spacing: 8) {
-                            CategoryIcon(category: stop.category, size: 32)
+                            SignPlate(category: stop.category, size: 32)
                             Text(stop.label).font(.subheadline.weight(.semibold)).foregroundStyle(Design.ink).padding(.trailing, 12)
                         }
-                        .background(.white, in: Capsule())
+                        .padding(4).background(.white, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         .fixedSize()
                         .scaleEffect(showsStops ? 1 : 0.7).opacity(showsStops ? 1 : 0)
                         .animation(.spring(duration: 0.45).delay(showsStops ? 0.12 * Double(i) : 0), value: showsStops)

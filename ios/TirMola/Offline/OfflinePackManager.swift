@@ -26,7 +26,47 @@ final class OfflinePackManager {
     private(set) var localSizeBytes: Int64?
     private(set) var lastDownloadSeconds: Double?
 
-    static var directory: URL {
+    enum PackError: LocalizedError {
+        case needsSpace, tooLarge, sizeMismatch
+        var errorDescription: String? {
+            switch self {
+            case .needsSpace: "Yer yok. Yeni harita için önce indirdiğiniz bir haritayı silin."
+            case .tooLarge: "Bu harita telefona sığmayacak kadar büyük, indirilemez."
+            case .sizeMismatch: "Harita dosyası beklenenden farklı geldi. Daha sonra tekrar deneyin."
+            }
+        }
+    }
+
+    private let directory: URL
+    private let budget: Int64
+
+    init(directory: URL = OfflinePackManager.defaultDirectory, budget: Int64 = OfflinePolicy.packBudgetBytes) {
+        self.directory = directory
+        self.budget = budget
+        enforceBudget()
+    }
+
+    private func files() -> [(url: URL, size: Int64, date: Date)] {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+        return ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))) ?? []).map {
+            let v = try? $0.resourceValues(forKeys: keys)
+            return ($0, Int64(v?.fileSize ?? 0), v?.contentModificationDate ?? .distantPast)
+        }
+    }
+
+    /// İndirilmiş haritaların toplamı.
+    var usedBytes: Int64 { files().reduce(0) { $0 + $1.size } }
+
+    /// Yarım kalmış indirmeleri siler; eski bir sürümden kalan fazlalık varsa en eskiden başlayarak bütçeye indirir.
+    private func enforceBudget() {
+        for f in files() where f.url.pathExtension == "part" { try? FileManager.default.removeItem(at: f.url) }
+        var total = usedBytes
+        for f in files().sorted(by: { $0.date < $1.date }) where total > budget {
+            if (try? FileManager.default.removeItem(at: f.url)) != nil { total -= f.size }
+        }
+    }
+
+    static var defaultDirectory: URL {
         // Boşluk içermeyen yol: pmtiles://file:///... adresinde sorun çıkmasın. Yedeklemeden hariç.
         var dir = URL.libraryDirectory.appendingPathComponent("OfflineMaps", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -37,7 +77,7 @@ final class OfflinePackManager {
     }
 
     func refreshLocalState(file: String) {
-        let url = Self.directory.appendingPathComponent(file)
+        let url = directory.appendingPathComponent(file)
         if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path) {
             localFile = url
             localSizeBytes = (attrs[.size] as? NSNumber)?.int64Value
@@ -50,33 +90,47 @@ final class OfflinePackManager {
 
     func download(base: URL, file: String) async {
         let started = Date()
-        let staged = Self.directory.appendingPathComponent(file + ".part")
+        if case .downloading = state { return }
+        if state == .verifying { return }
+        state = .downloading(0)
+        let staged = directory.appendingPathComponent(file + ".part")
         do {
             let (data, _) = try await URLSession.shared.data(from: base.appendingPathComponent("manifest.json"))
             let manifests = try JSONDecoder().decode([Manifest].self, from: data)
             guard let manifest = manifests.first(where: { $0.file == file }) else { throw URLError(.fileDoesNotExist) }
 
-            state = .downloading(0)
+            let existing = files().first { $0.url.lastPathComponent == file }?.size ?? 0
+            switch OfflinePolicy.decide(packBytes: manifest.size, others: usedBytes - existing, existing: existing, budget: budget) {
+            case .allowed: break
+            case .replaceFirst: delete(); try? FileManager.default.removeItem(at: directory.appendingPathComponent(file)); state = .downloading(0)
+            case .needsSpace: throw PackError.needsSpace
+            case .tooLarge: throw PackError.tooLarge
+            }
             let download = StagedDownload(from: base.appendingPathComponent(file), to: staged)
             // İlerleme dörtte bir saniyede bir okunur (üretimde arka plan oturumu + delegate).
             while !download.isFinished {
+                // Sunucu bildirdiğinden büyük dosya gönderirse beklemeden kes.
+                if download.bytesReceived > manifest.size { download.cancel(); throw PackError.sizeMismatch }
                 state = .downloading(download.fractionCompleted)
                 try await Task.sleep(for: .milliseconds(250))
             }
             try download.result()
 
+            let actual = (try? FileManager.default.attributesOfItem(atPath: staged.path)[.size] as? NSNumber)?.int64Value
+            guard actual == manifest.size else { throw PackError.sizeMismatch }
             state = .verifying
             let digest = try await Self.sha256(of: staged)
             guard digest == manifest.sha256 else { throw CocoaError(.fileReadCorruptFile) }
 
-            let dest = Self.directory.appendingPathComponent(file)
+            let dest = directory.appendingPathComponent(file)
             try? FileManager.default.removeItem(at: dest)
             try FileManager.default.moveItem(at: staged, to: dest)
             lastDownloadSeconds = Date().timeIntervalSince(started)
             refreshLocalState(file: file)
         } catch {
             try? FileManager.default.removeItem(at: staged)
-            state = .failed(error.localizedDescription)
+            refreshLocalState(file: file) // eski harita duruyorsa kullanılmaya devam eder
+            state = .failed((error as? PackError)?.localizedDescription ?? "Harita indirilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.")
         }
     }
 
@@ -127,5 +181,7 @@ private final class StagedDownload: @unchecked Sendable {
 
     var isFinished: Bool { lock.withLock { finished } }
     var fractionCompleted: Double { lock.withLock { task?.progress.fractionCompleted ?? 0 } }
+    var bytesReceived: Int64 { lock.withLock { task?.countOfBytesReceived ?? 0 } }
+    func cancel() { lock.withLock { task }?.cancel() }
     func result() throws { if let e = lock.withLock({ error }) { throw e } }
 }

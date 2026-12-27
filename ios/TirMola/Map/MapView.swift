@@ -6,9 +6,13 @@ struct MapView: UIViewRepresentable {
     let styleURL: URL?
     let facilities: [MapFacility]
     let plan: RoutePlan?
+    /// Yol üstünde gösterilecek duraklar (süzülmüş).
+    let stops: [Stop]
     let markers: [Marker]
     let selectedID: Int?
     let focus: AppModel.Focus?
+    /// Yolun ekranda kalacağı boşluklar.
+    let routePadding: UIEdgeInsets
     let onTap: (CLLocationCoordinate2D) -> Void
     let onSelect: (Int) -> Void
     let onStyleLoaded: (TimeInterval) -> Void
@@ -62,8 +66,9 @@ struct MapView: UIViewRepresentable {
         var parent: MapView
         var styleURL: URL?
         var styleRequestedAt = Date()
-        private var renderedPlanID: ObjectIdentifier?
-        private var renderedPlanCount = -1
+        /// Çizilen yolun hesaplanma anı; `.distantPast` henüz hiç çizilmedi demektir.
+        private var renderedPlan: Date? = .distantPast
+        private var renderedStops: [Int]?
         private var renderedFacilities: [MapFacility]?
         private var renderedSelectedID: Int?
         private var renderedFocus: AppModel.Focus?
@@ -91,32 +96,33 @@ struct MapView: UIViewRepresentable {
 
         private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
 
-        /// Durak işareti: tür renginde daire, beyaz simge.
-        private static func badge(_ category: String, diameter: CGFloat) -> UIImage {
-            let size = CGSize(width: diameter + 4, height: diameter + 4)
-            return UIGraphicsImageRenderer(size: size).image { c in
-                let circle = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
-                c.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 1.5, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-                UIColor.white.setFill(); UIBezierPath(ovalIn: circle).fill()
-                c.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-                CategoryColor.uiColor(category).setFill(); UIBezierPath(ovalIn: circle.insetBy(dx: 1.5, dy: 1.5)).fill()
-                let config = UIImage.SymbolConfiguration(pointSize: diameter * 0.42, weight: .bold)
-                if let symbol = UIImage(systemName: FacilityCategory.symbol(category), withConfiguration: config)?.withTintColor(.white, renderingMode: .alwaysOriginal) {
-                    symbol.draw(at: CGPoint(x: (size.width - symbol.size.width) / 2, y: (size.height - symbol.size.height) / 2))
-                }
-            }
+        /// Çıkış, varış ve seçilen yer: levhaların üstünde kalan mavi yuvarlak işaret.
+        func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            guard !(annotation is MLNUserLocation), let title = annotation.title ?? nil else { return nil }
+            let symbol = switch title { case "Varış": "flag.checkered"; case "Çıkış": "circle.fill"; default: "mappin" }
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: symbol) ?? MLNAnnotationView(reuseIdentifier: symbol)
+            guard view.subviews.isEmpty else { return view }
+            view.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
+            let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .bold)))
+            icon.frame = view.bounds; icon.contentMode = .center; icon.tintColor = .white
+            icon.backgroundColor = Design.sign
+            icon.layer.cornerRadius = 18; icon.layer.borderWidth = 2.5; icon.layer.borderColor = UIColor.white.cgColor
+            view.addSubview(icon)
+            return view
         }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             DebugLog.mark("stil yüklendi")
             parent.onStyleLoaded(Date().timeIntervalSince(styleRequestedAt))
             for c in FacilityCategory.order {
-                style.setImage(Self.badge(c, diameter: 26), forName: "stop-\(c)")
-                style.setImage(Self.badge(c, diameter: 34), forName: "route-stop-\(c)")
+                style.setImage(SignPlate.image(c, size: 24), forName: "stop-\(c)")
+                style.setImage(SignPlate.image(c, size: 32), forName: "route-stop-\(c)")
             }
             addFacilityLayers(to: style)
             addRouteLayers(to: style)
-            renderedPlanCount = -1
+            renderedPlan = .distantPast
+            renderedStops = nil
+            renderedSelectedID = nil
             syncOverlays(on: mapView)
         }
 
@@ -132,7 +138,9 @@ struct MapView: UIViewRepresentable {
             let dark = parent.styleURL?.lastPathComponent.contains("night") == true
             let clusters = MLNCircleStyleLayer(identifier: "facilities-clusters", source: source)
             clusters.predicate = NSPredicate(format: "cluster == YES")
-            clusters.circleColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.27, green: 0.34, blue: 0.45, alpha: 0.96) : UIColor(red: 0.16, green: 0.20, blue: 0.28, alpha: 0.92))
+            clusters.circleColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.20, green: 0.26, blue: 0.36, alpha: 1) : UIColor.white)
+            clusters.circleStrokeColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.42, green: 0.52, blue: 0.68, alpha: 1) : Design.sign)
+            clusters.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
             clusters.circleRadius = NSExpression(forConstantValue: 15)
             style.addLayer(clusters)
 
@@ -141,7 +149,7 @@ struct MapView: UIViewRepresentable {
             count.text = NSExpression(format: "CAST(point_count, 'NSString')")
             count.textFontNames = NSExpression(forConstantValue: ["Noto Sans Medium"])
             count.textFontSize = NSExpression(forConstantValue: 12)
-            count.textColor = NSExpression(forConstantValue: UIColor.white)
+            count.textColor = NSExpression(forConstantValue: dark ? UIColor.white : Design.sign)
             count.textAllowsOverlap = NSExpression(forConstantValue: true)
             style.addLayer(count)
 
@@ -167,7 +175,7 @@ struct MapView: UIViewRepresentable {
             casing.lineJoin = NSExpression(forConstantValue: "round")
             style.addLayer(casing)
             let line = MLNLineStyleLayer(identifier: "route-line", source: route)
-            line.lineColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.36, green: 0.61, blue: 1, alpha: 1) : UIColor(red: 0.04, green: 0.37, blue: 0.91, alpha: 1))
+            line.lineColor = NSExpression(forConstantValue: dark ? UIColor(red: 0.36, green: 0.61, blue: 1, alpha: 1) : UIColor(red: 0.05, green: 0.40, blue: 0.90, alpha: 1))
             line.lineWidth = NSExpression(forConstantValue: 6)
             line.lineCap = NSExpression(forConstantValue: "round")
             line.lineJoin = NSExpression(forConstantValue: "round")
@@ -210,16 +218,21 @@ struct MapView: UIViewRepresentable {
 
             if parent.selectedID != renderedSelectedID {
                 renderedSelectedID = parent.selectedID
-                for (id, normal, big) in [("facilities", 1.0, 1.5)] {
-                    (map.style?.layer(withIdentifier: id) as? MLNSymbolStyleLayer)?.iconScale = parent.selectedID.map {
-                        NSExpression(format: "TERNARY(id == %d, \(big), \(normal))", $0)
-                    } ?? NSExpression(forConstantValue: normal)
+                for id in ["facilities", "route-facilities"] {
+                    guard let layer = map.style?.layer(withIdentifier: id) as? MLNSymbolStyleLayer else { continue }
+                    if id == "facilities" {
+                        layer.iconScale = parent.selectedID.map { NSExpression(format: "TERNARY(id == %d, 1.5, 1.0)", $0) } ?? NSExpression(forConstantValue: 1.0)
+                    } else {
+                        // Yol ekranında seçilen durak öne çıkar, diğerleri solar.
+                        layer.iconOpacity = parent.selectedID.map { NSExpression(format: "TERNARY(id == %d, 1.0, 0.45)", $0) } ?? NSExpression(forConstantValue: 1.0)
+                    }
                 }
             }
 
-            if let focus = parent.focus, focus != renderedFocus {
-                renderedFocus = focus
-                map.setCenter(focus.coordinate, zoomLevel: focus.zoom, animated: renderedPlanCount >= 0)
+            if parent.focus != renderedFocus {
+                renderedFocus = parent.focus
+                if let focus = parent.focus { map.setCenter(focus.coordinate, zoomLevel: focus.zoom, animated: renderedPlan != .distantPast) }
+                else if let plan = parent.plan { fit(plan.coordinates, on: map) } // durak kapatılınca yolun tamamı
             }
 
             // Rota açıkken genel tesis kümeleri gizlenir; yalnızca yol üstündeki duraklar kalır.
@@ -231,29 +244,31 @@ struct MapView: UIViewRepresentable {
             guard let style = map.style,
                   let route = style.source(withIdentifier: "route") as? MLNShapeSource,
                   let stops = style.source(withIdentifier: "route-facilities") as? MLNShapeSource else { return }
-            let count = parent.plan?.route.geometry.coordinates.count ?? 0
-            guard count != renderedPlanCount else { return }
-            renderedPlanCount = count
+            if parent.stops.map(\.id) != renderedStops {
+                renderedStops = parent.stops.map(\.id)
+                stops.shape = MLNShapeCollectionFeature(shapes: parent.stops.map { stop in
+                    let p = MLNPointFeature()
+                    p.coordinate = stop.coordinate
+                    p.attributes = ["id": stop.main.id, "icon": "route-stop-\(stop.mainCategory)"]
+                    return p
+                })
+            }
+            guard parent.plan?.arrival != renderedPlan else { return }
+            renderedPlan = parent.plan?.arrival
 
             guard let plan = parent.plan else {
-                route.shape = nil; stops.shape = nil; return
+                route.shape = nil; return
             }
             var coords = plan.coordinates
             route.shape = MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
 
-            // Haritada da listedeki duraklar: yol üstünde ya da kısa sapmalı olanlar.
-            let features: [MLNPointFeature] = plan.stops.map { stop in
-                let p = MLNPointFeature()
-                p.coordinate = stop.coordinate
-                p.attributes = ["id": stop.main.id, "icon": "route-stop-\(stop.mainCategory)"]
-                return p
-            }
-            stops.shape = MLNShapeCollectionFeature(shapes: features)
+            fit(coords, on: map)
+        }
 
-            if coords.count > 1 {
-                map.setVisibleCoordinates(&coords, count: UInt(coords.count),
-                                          edgePadding: UIEdgeInsets(top: 130, left: 44, bottom: 500, right: 44), animated: true)
-            }
+        private func fit(_ list: [CLLocationCoordinate2D], on map: MLNMapView) {
+            guard list.count > 1 else { return }
+            var coords = list
+            map.setVisibleCoordinates(&coords, count: UInt(coords.count), edgePadding: parent.routePadding, animated: true)
         }
     }
 }

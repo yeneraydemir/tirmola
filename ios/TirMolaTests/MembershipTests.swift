@@ -17,20 +17,28 @@ struct GuestAccessTests {
 
     @Test func routingNeedsNoAccount() {
         let model = AppModel()
-        model.manualStart = .init(latitude: 40.83, longitude: 29.3)
-        model.select(facility: stop, focus: false)
-        model.confirmSelection()
-        #expect(model.from != nil && model.to != nil)
-        model.clearRoute()
-        #expect(model.hasRoute == false)
+        model.setOrigin(Place(coordinate: .init(latitude: 40.83, longitude: 29.3)))
+        model.go(to: Place(facility: stop))
+        #expect(model.destination != nil && model.start != nil)
+        model.closeRoute()
+        #expect(model.destination == nil && !model.isPlanning)
     }
 
-    @Test func filterShowsOneThenAll() {
-        let model = AppModel()
-        model.toggleCategory("tir_parki")
-        #expect(model.categories == ["tir_parki"])
-        model.toggleCategory("tir_parki")
-        #expect(model.categories.count == FacilityCategory.order.count)
+    @Test func nearbyFallsBackToPhoneListNearestFirst() {
+        let far = MapFacility(id: 2, name: nil, category: "tir_parki", lon: 30, lat: 41)
+        let fuel = MapFacility(id: 3, name: nil, category: "akaryakit", lon: 29, lat: 41)
+        let found = NearbyStop.straight(from: .init(latitude: 41, longitude: 29.01), in: [far, fuel, stop], category: "tir_parki")
+        #expect(found.map(\.id) == [1, 2])
+        #expect(found.allSatisfy { $0.minutes == nil })
+    }
+
+    @Test func vehicleKindFillsLegalSizesAndKeepsHazmat() {
+        var v = VehicleProfile.tir
+        v.hazmat = true
+        for kind in VehicleProfile.Kind.allCases {
+            v.apply(kind)
+            #expect(v.kind == kind && v.hazmat)
+        }
     }
 }
 

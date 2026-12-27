@@ -87,6 +87,18 @@ export async function pairwise(sources: LatLon[], targets: LatLon[], vehicle: Ve
   });
 }
 
+/** Bir noktadan her hedefe TIR yolu (km) ve süresi (s); ulaşılamayan hedefte null. */
+export async function fromOne(from: LatLon, targets: LatLon[], vehicle: Vehicle, avoidTolls: boolean) {
+  const json = await post('/sources_to_targets', {
+    sources: [from], targets, costing: 'truck', costing_options: truckCosting(vehicle, avoidTolls), units: 'kilometers',
+  });
+  const row = (json.sources_to_targets as any[]).flat();
+  return targets.map((_, i) => {
+    const cell = row.find((c) => c.to_index === i);
+    return { timeS: (cell?.time ?? null) as number | null, km: (cell?.distance ?? null) as number | null };
+  });
+}
+
 /**
  * Rotadaki nokta ↔ tesis için gidiş + dönüş süresi. Her çift yerel bir 2×2 matris isteğidir;
  * tek büyük N×N matris (rota boyunca yayılmış noktalar) yerine paralel küçük istekler çok daha hızlı.

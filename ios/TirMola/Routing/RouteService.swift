@@ -9,10 +9,15 @@ struct VehicleProfile: Codable, Equatable, Sendable {
 }
 
 extension VehicleProfile {
-    /// "4,0 m · 40 ton"
-    var summary: String {
-        "\(height.formatted(.number.precision(.fractionLength(1)))) m · \(weight.formatted(.number.precision(.fractionLength(0)))) ton"
+    /// Sık görülen araçlar; ölçüler yasal üst sınırlardan başlar, sürücü değiştirebilir.
+    enum Kind: String, CaseIterable {
+        case tir = "TIR", trailer = "Kamyon + römork", truck = "Kamyon"
+        var length: Double { switch self { case .tir: 16.5; case .trailer: 18.75; case .truck: 12 } }
+        var weight: Double { self == .truck ? 32 : 40 }
     }
+    /// Uzunluğa göre; ayrıca saklanmaz.
+    var kind: Kind { length > 16.5 ? .trailer : length > 12 ? .tir : .truck }
+    mutating func apply(_ kind: Kind) { height = 4; length = kind.length; weight = kind.weight }
 }
 
 /// Haritadaki durak.
@@ -20,6 +25,8 @@ struct MapFacility: Codable, Identifiable, Equatable, Sendable {
     let id: Int
     let name: String?
     let category: String
+    /// "Tuzla, İstanbul"
+    var area: String?
     let lon: Double
     let lat: Double
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
@@ -33,7 +40,11 @@ struct Place: Identifiable {
     /// Aramadan seçildiyse adı ve açıklaması.
     var name: String?
     var note: String?
-    var title: String { name ?? facility?.title ?? "Seçtiğiniz yer" }
+    var title: String { name ?? facility?.title ?? "Haritada seçtiğiniz yer" }
+    init(coordinate: CLLocationCoordinate2D, facility: MapFacility? = nil, name: String? = nil, note: String? = nil) {
+        self.coordinate = coordinate; self.facility = facility; self.name = name; self.note = note
+    }
+    init(facility: MapFacility) { self.init(coordinate: facility.coordinate, facility: facility) }
     var id: String { facility.map { "f\($0.id)" } ?? "\(coordinate.latitude),\(coordinate.longitude)" }
 }
 
@@ -133,6 +144,25 @@ struct Stop: Identifiable, Sendable {
     }
 }
 
+/// "En yakını bul" isteği: TIR yoluyla uzaklık ve süre.
+struct NearbyService: Sendable {
+    let base: URL
+
+    func find(_ category: String, from: CLLocationCoordinate2D, vehicle: VehicleProfile, avoidTolls: Bool) async throws -> [NearbyStop] {
+        struct Point: Encodable { let lat: Double; let lon: Double }
+        struct Body: Encodable { let from: Point; let category: String; let vehicle: VehicleProfile; let avoidTolls: Bool }
+        struct Item: Decodable { let id: Int; let name: String?; let category: String; let area: String?; let lon: Double; let lat: Double; let km: Double; let min: Int }
+        var req = URLRequest(url: base.appendingPathComponent("v1/nearby"), timeoutInterval: 12)
+        req.httpMethod = "POST"
+        req.httpBody = try JSONEncoder().encode(Body(from: Point(lat: from.latitude, lon: from.longitude), category: category, vehicle: vehicle, avoidTolls: avoidTolls))
+        let (data, res) = try await URLSession.shared.data(for: req)
+        guard (res as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode([Item].self, from: data).map {
+            NearbyStop(facility: MapFacility(id: $0.id, name: $0.name, category: $0.category, area: $0.area, lon: $0.lon, lat: $0.lat), km: $0.km, minutes: $0.min)
+        }
+    }
+}
+
 /// Prototip istemci. Üretimde OpenAPI şemasından swift-openapi-generator ile üretilecek.
 struct RouteService: Sendable {
     let base: URL
@@ -161,7 +191,7 @@ struct RouteService: Sendable {
     }
 }
 
-enum FacilityCategory {
+enum FacilityCategory: Sendable {
     /// TIR şoförü için önem sırası: önce park, sonra yemek/dinlenme, sonra yakıt.
     static let order = ["tir_parki", "dinlenme_tesisi", "akaryakit", "mola_alani"]
 
@@ -179,7 +209,7 @@ enum FacilityCategory {
         switch c {
         case "akaryakit": "fuelpump.fill"
         case "dinlenme_tesisi": "fork.knife"
-        case "mola_alani": "pause.fill"
+        case "mola_alani": "tree.fill"
         case "tir_parki": "parkingsign"
         default: "mappin"
         }

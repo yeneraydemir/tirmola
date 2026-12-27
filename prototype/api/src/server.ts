@@ -3,6 +3,7 @@ import http from 'node:http';
 import * as auth from './auth.ts';
 import { config, defaultVehicle } from './config.ts';
 import { pool } from './db.ts';
+import { CATEGORIES, nearby } from './nearby.ts';
 import { search } from './search.ts';
 import { planRoute, type PlanRequest } from './routes.ts';
 import { NoRouteError } from './valhalla.ts';
@@ -43,7 +44,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/v1/facilities.geojson') {
       const bbox = (url.searchParams.get('bbox') ?? '26,39.8,31,41.75').split(',').map(Number);
       const { rows } = await pool.query(
-        `SELECT id, name, category, ST_X(location::geometry) AS lon, ST_Y(location::geometry) AS lat
+        `SELECT id, name, category, concat_ws(', ', ilce, il) AS area, ST_X(location::geometry) AS lon, ST_Y(location::geometry) AS lat
            FROM facilities
           WHERE source <> 'synthetic' AND location::geometry && ST_MakeEnvelope($1, $2, $3, $4, 4326)
           LIMIT 20000`, bbox);
@@ -52,7 +53,7 @@ const server = http.createServer(async (req, res) => {
         features: rows.map((r) => ({
           type: 'Feature', id: Number(r.id),
           geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
-          properties: { id: Number(r.id), name: r.name, category: r.category },
+          properties: { id: Number(r.id), name: r.name, category: r.category, area: r.area },
         })),
       });
     }
@@ -62,6 +63,13 @@ const server = http.createServer(async (req, res) => {
       const { q, near } = await readJson(req);
       const ok = Number.isFinite(near?.lat) && Number.isFinite(near?.lon) && Math.abs(near.lat) <= 90 && Math.abs(near.lon) <= 180;
       return send(res, 200, await search(typeof q === 'string' ? q : '', ok ? near : null));
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/nearby') {
+      auth.limit(`nearby:${ip}`, 300);
+      const { from, category, vehicle, avoidTolls } = await readJson(req);
+      if (!Number.isFinite(from?.lat) || !Number.isFinite(from?.lon) || Math.abs(from.lat) > 90 || Math.abs(from.lon) > 180
+          || !CATEGORIES.includes(category)) throw new auth.ApiError(400, 'İstek okunamadı.');
+      return send(res, 200, await nearby({ lat: from.lat, lon: from.lon }, category, { ...defaultVehicle, ...vehicle }, !!avoidTolls));
     }
     if (req.method === 'POST' && url.pathname === '/v1/routes') {
       auth.limit(`route:${ip}`, 300);
@@ -94,7 +102,7 @@ const server = http.createServer(async (req, res) => {
         title: 'Rota bulunamadı',
         // Sürücüye yalnızca gerçekten işe yarayacak öneriyi gösteririz.
         detail: e.avoidTolls
-          ? 'Ücretli yollara girmeden bu yere gidilemiyor. Ayarlardan "Ücretli yollara girme" seçeneğini kapatıp tekrar deneyin.'
+          ? 'Ücretli yollara girmeden bu yere gidilemiyor. "Ücretli yoldan kaçın" seçeneğini kapatın.'
           : 'Bu noktaya TIR ile gidilebilecek bir yol bulunamadı. Haritada yola daha yakın bir yer seçin.',
       });
     }
