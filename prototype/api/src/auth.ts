@@ -30,7 +30,9 @@ async function verifyPassword(password: string, stored: string) {
 const dummyHash = hashPassword(crypto.randomBytes(16).toString('hex'));
 
 export async function migrate() {
-  await pool.query(await fs.readFile(new URL('../../db/init/003_accounts.sql', import.meta.url), 'utf8'));
+  for (const f of ['003_accounts.sql', '004_places.sql']) {
+    await pool.query(await fs.readFile(new URL(`../../db/init/${f}`, import.meta.url), 'utf8'));
+  }
 }
 
 // Basit deneme sınırı: anahtar başına 15 dakikada en fazla `max`. Bellekte; tek sunucu için yeterli.

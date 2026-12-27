@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/server.ts",
     "test": "node --test src/*.test.ts",
+    "places": "node src/places.ts ../data/marmara-places.geojsonseq ../data/admin.geojsonseq",
     "seed": "node src/seed.ts",
     "regression": "node src/regression.ts",
     "bench": "node src/bench.ts",

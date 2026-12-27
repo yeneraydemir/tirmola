@@ -7,6 +7,7 @@ struct ContentView: View {
     @Environment(AccountModel.self) private var account
     @State private var showSettings = false
     @State private var showSaved = false
+    @State private var showSearch = false
     @State private var lastStyleLoadMs: Int?
     @State private var useSystemMap = false
 
@@ -39,7 +40,7 @@ struct ContentView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                         .padding(.horizontal, 7).padding(.vertical, 3).background(.thinMaterial, in: Capsule())
                     Spacer()
-                    if model.canRecenter {
+                    if model.canRecenter && !model.hasRoute { // rota açıkken başlangıcı kapatmasın
                         Button { model.recenter() } label: {
                             Image(systemName: "location.fill").font(.title3).frame(width: 52, height: 52).contentShape(Circle())
                         }
@@ -53,6 +54,7 @@ struct ContentView: View {
         }
         .animation(.snappy(duration: 0.3), value: cardKey)
         .sheet(isPresented: $showSettings, onDismiss: { model.replanIfNeeded() }) { SettingsView(lastStyleLoadMs: lastStyleLoadMs) }
+        .sheet(isPresented: $showSearch) { SearchView() }
         .sheet(isPresented: $showSaved) { SavedStopsView { model.select(facility: $0, focus: true) } }
         .sheet(item: $account.prompt, onDismiss: {
             if account.takeOpenSavedRequest() { showSaved = true }
@@ -89,7 +91,7 @@ struct ContentView: View {
     @ViewBuilder private var bottomCard: some View {
         if let place = model.selected { PlaceCard(place: place) }
         else if model.hasRoute { RoutePanel() }
-        else { HomeCard { if account.requireMember(for: .openSaved) { showSaved = true } } }
+        else { HomeCard(onSearch: { showSearch = true }) { if account.requireMember(for: .openSaved) { showSaved = true } } }
     }
 
     private var cardKey: String {
@@ -122,27 +124,37 @@ struct ContentView: View {
     }
 }
 
-/// Seçim yokken: ne yapılacağı ve durak süzgeçleri.
+/// Seçim yokken: arama, kaydedilenler ve durak süzgeçleri.
 private struct HomeCard: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(AppModel.self) private var model
+    let onSearch: () -> Void
     let onSaved: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(model.start == nil ? "Nereden çıkıyorsunuz?" : "Nereye gidiyorsunuz?").font(.title2.weight(.bold))
-                    Spacer()
-                    Button(action: onSaved) {
-                        Image(systemName: "bookmark.fill").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
-                            .frame(width: 44, height: 44).background(Color.accentColor.opacity(0.12), in: Circle())
+            HStack(spacing: 10) {
+                Button(action: onSearch) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "magnifyingglass").font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        Text(model.start == nil ? "Nereden çıkıyorsunuz?" : "Nereye gidiyorsunuz?")
+                            .font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain).accessibilityLabel("Kaydettiklerim")
+                    .padding(.horizontal, 16).frame(minHeight: 58)
+                    .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contentShape(Rectangle())
                 }
-                Text(model.start == nil ? model.startProblem : "Haritada bir durağa ya da gideceğiniz yere dokunun.")
-                    .font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .accessibilityHint("Yer adı yazarak arar")
+                Button(action: onSaved) {
+                    Image(systemName: "bookmark.fill").font(.title3).foregroundStyle(Color.accentColor)
+                        .frame(width: 58, height: 58).background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .accessibilityLabel("Kaydettiklerim")
             }
+            .buttonStyle(.plain)
+            Text(model.start == nil ? model.startProblem : "Yer adı yazın ya da haritada bir yere dokunun.")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(FacilityCategory.order, id: \.self) { c in
@@ -182,7 +194,7 @@ private struct PlaceCard: View {
                         .frame(width: 48, height: 48).background(Color.accentColor, in: Circle()).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.facility?.title ?? "Seçtiğiniz yer").font(.title3.weight(.bold)).lineLimit(2)
+                    Text(place.title).font(.title3.weight(.bold)).lineLimit(2)
                     if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 .padding(.top, place.facility?.name == nil && detail == nil ? 11 : 1)
@@ -206,7 +218,9 @@ private struct PlaceCard: View {
         .card()
     }
 
-    private var detail: String? { model.detail(of: place.facility, at: place.coordinate) }
+    private var detail: String? {
+        place.note ?? model.detail(of: place.facility, at: place.coordinate)
+    }
 }
 
 private struct OfflineBanner: View {

@@ -177,10 +177,10 @@ final class AppModel {
     var hasRoute: Bool { plan != nil || isPlanning || errorMessage != nil }
 
     var startProblem: String {
-        if location.denied { return "Konum izni kapalı. Yola çıkacağınız yere haritada dokunun." }
-        if location.coordinate != nil { return "Şimdilik yalnızca Marmara bölgesi var. Çıkış yerine haritada dokunun." }
-        if location.unavailable { return "Konumunuz alınamadı. Yola çıkacağınız yere haritada dokunun." }
-        return "Konumunuz aranıyor. İsterseniz çıkış yerine haritada dokunun."
+        if location.denied { return "Konum izni kapalı. Çıkış yerini yazın ya da haritada dokunun." }
+        if location.coordinate != nil { return "Şimdilik yalnızca Marmara bölgesi var. Çıkış yerini yazın ya da haritada dokunun." }
+        if location.unavailable { return "Konumunuz alınamadı. Çıkış yerini yazın ya da haritada dokunun." }
+        return "Konumunuz aranıyor. İsterseniz çıkış yerini yazın ya da haritada dokunun."
     }
 
     func recenter() { if let c = coveredLocation { move(to: c, zoom: 11.5) } }
@@ -190,12 +190,14 @@ final class AppModel {
         start.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1000 }
     }
 
-    /// "Akaryakıt · 2,6 km uzakta"; adsız durakta tür zaten başlıkta olduğu için yalnızca uzaklık.
+    /// "Akaryakıt · kuş uçuşu 2,6 km"; adsız durakta tür zaten başlıkta olduğu için yalnızca uzaklık.
     func detail(of f: MapFacility?, at c: CLLocationCoordinate2D) -> String? {
         var parts: [String] = []
         if let f, f.name != nil { parts.append(FacilityCategory.title(f.category)) }
-        if let km = straightKm(to: c) { parts.append("\(DriverFormat.distance(km: km)) uzakta") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        if let km = straightKm(to: c) { parts.append("kuş uçuşu \(DriverFormat.distance(km: km))") }
+        // Yol daha uzundur; düz çizgi olduğu açıkça yazılır.
+        let s = parts.joined(separator: " · ")
+        return s.isEmpty ? nil : s.prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + s.dropFirst()
     }
 
     func select(coordinate: CLLocationCoordinate2D) {
@@ -214,12 +216,22 @@ final class AppModel {
         if focus { move(to: facility.coordinate, zoom: 13) }
     }
 
+    func select(_ hit: SearchHit) {
+        if hasRoute { clearRoute() }
+        selected = Place(coordinate: hit.coordinate, facility: hit.facility, name: hit.name, note: hit.subtitle)
+        move(to: hit.coordinate, zoom: hit.zoom)
+    }
+
+    /// Rota kartında gösterilen varış adı (haritadan seçilen adsız noktada boş).
+    private(set) var destinationName: String?
+
     func confirmSelection() {
         guard let place = selected else { return }
         selected = nil
         guard let start else { manualStart = place.coordinate; return }
         from = start
         to = place.coordinate
+        destinationName = place.name ?? place.facility?.title
         plan = nil
         replanIfNeeded()
     }

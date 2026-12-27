@@ -30,6 +30,10 @@ struct MapFacility: Codable, Identifiable, Equatable, Sendable {
 struct Place: Identifiable {
     let coordinate: CLLocationCoordinate2D
     let facility: MapFacility?
+    /// Aramadan seçildiyse adı ve açıklaması.
+    var name: String?
+    var note: String?
+    var title: String { name ?? facility?.title ?? "Seçtiğiniz yer" }
     var id: String { facility.map { "f\($0.id)" } ?? "\(coordinate.latitude),\(coordinate.longitude)" }
 }
 

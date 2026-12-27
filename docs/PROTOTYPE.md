@@ -117,7 +117,7 @@ Hedef kullanıcı: telefonla az uğraşmış TIR şoförü. Kurallar:
 - **Hata mesajları ne yapılacağını söyler:** "Ücretli yollara girmeden bu yere gidilemiyor. Ayarlardan … kapatıp tekrar deneyin." ya da "Bu noktaya TIR ile gidilebilecek bir yol bulunamadı. Haritada yola daha yakın bir yer seçin." Ücretli yol kapalıyken artık ücretli yoldan söz edilmiyor. Her hatada büyük "Tekrar dene" ve "Kapat".
 - **Adlar:** "Mola alanı" → "Mola yeri", "Ücretli yolları kullanma" → "Ücretli yollara girme", "Temizle" → kapat (X), "Çevrim dışı" → "İnternet yok".
 
-Henüz yapılmayanlar (bilerek): adres/yer arama (üretimde birincil yol olacak; haritaya dokunmak yedek), sesli yönlendirme, kategori filtresi. Gerçek şoförlerle 5–6 kişilik kullanılabilirlik testi 1.0 öncesi şart.
+Henüz yapılmayanlar (bilerek): sesli yönlendirme, kategori filtresi. Gerçek şoförlerle 5–6 kişilik kullanılabilirlik testi 1.0 öncesi şart.
 
 ## Tanıtım, üyelik ve görünüm (27 Ara 2026)
 
@@ -135,4 +135,13 @@ Henüz yapılmayanlar (bilerek): adres/yer arama (üretimde birincil yol olacak;
 
 **Görünüm.** `Design.swift`: tek vurgu rengi (mavi), harita üstündeki kontrollerde Liquid Glass (iOS 26+, öncesinde sistem malzemesi), içerik kartlarında opak zemin. Harita renkleri `api/src/style.ts` içinde; Protomaps'in varsayılan camgöbeği denizi kullanılmaz. Süzgeçler nötrdür, yalnızca seçilen tür renklenir. Düğmeler en az 44 pt.
 
-**Yayın öncesi eksikler:** HTTPS, e-posta doğrulama, şifremi unuttum, Apple ile giriş, gizlilik politikası ve KVKK metni, adres arama.
+**Yayın öncesi eksikler:** HTTPS, e-posta doğrulama, şifremi unuttum, Apple ile giriş, gizlilik politikası ve KVKK metni.
+
+## Yer arama (27 Ara 2026)
+
+- **Kapsam:** Marmara'da ~8.700 yer (il, ilçe, mahalle, köy, sanayi bölgesi, işletme, liman, iskele, sınır kapısı) ve adı olan tesisler. Hepsi OSM'den; il ve ilçe adları sınır poligonlarından hesaplanır ("Mahalle · Arnavutköy, İstanbul"). Üyelik gerekmez.
+- **Eşleşme:** `search.ts` Türkçe harfleri sadeleştirir, her kelimeyi kelime başından arar ("gebze osb", "opet gebze"), hiç sonuç yoksa benzerliğe düşer ("hadmköy"). Sıralama: ad eşleşmesi + yer türü ağırlığı − uzaklık.
+- **Neden kendi aramamız:** Apple'ın yer sonuçlarını Apple dışı bir haritada göstermek lisans sorunu doğurabilir (hukuken doğrulanmadı); OSM verisi zaten elimizde ve sunucu dışına konum gitmez.
+- **Gizlilik:** aranan metin ve konum istek gövdesinde gider, adres satırında değil; sunucu saklamaz. Son 8 arama yalnızca telefonda tutulur, silinebilir.
+- **Kuş uçuşu mesafe** arama sonuçlarında gösterilmez: Hadımköy düz çizgi 68 km, TIR yolu 126 km.
+- **Eksik:** sokak ve kapı numarası, posta kodu, internetsiz arama, Marmara dışı. `REGION=turkey` için `BBOX` ortam değişkeni de verilmelidir.

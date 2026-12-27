@@ -10,6 +10,7 @@ TIR şoförleri için sade bir iPhone uygulaması: aracın ölçülerine uygun y
 
 - Harita, duraklar ve rota üyeliksiz kullanılır; üyelik yalnızca durak kaydetmek için istenir
 - Haritada gidilecek yere dokunulur, "Buraya git" denir; başlangıç şoförün konumudur.
+- İlçe, mahalle, köy, sanayi bölgesi, liman ve tesis arama; Türkçe harf ve küçük yazım hataları sorun olmaz
 - Yükseklik, ağırlık, uzunluk ve tehlikeli madde (ADR) bilgisine göre rota
 - "Ücretli yollara girme" kesin kuraldır; ücretsiz yol yoksa bunu söyler
 - Durakları gidiş yönüne göre seçer: karşı şeritteki tesis listelenmez, "Yol üstünde" ya da "+2 km sapma" yazar
@@ -35,8 +36,9 @@ cd prototype
 ./scripts/02-extract-region.sh      # Marmara kesiti
 ./scripts/03-basemap-pmtiles.sh     # Harita dosyası, ~230 MB
 ./scripts/04-facilities-geojson.sh  # Tesis adayları
+./scripts/05-places.sh              # Arama için yer adları
 docker compose up -d --wait db
-(cd api && npm ci && node src/seed.ts --osm ../data/marmara-facilities.geojsonseq)
+(cd api && npm ci && node src/seed.ts --osm ../data/marmara-facilities.geojsonseq && npm run places)
 cd ..
 ```
 

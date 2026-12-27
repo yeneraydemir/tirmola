@@ -3,6 +3,7 @@ import http from 'node:http';
 import * as auth from './auth.ts';
 import { config, defaultVehicle } from './config.ts';
 import { pool } from './db.ts';
+import { search } from './search.ts';
 import { planRoute, type PlanRequest } from './routes.ts';
 import { NoRouteError } from './valhalla.ts';
 
@@ -54,6 +55,13 @@ const server = http.createServer(async (req, res) => {
           properties: { id: Number(r.id), name: r.name, category: r.category },
         })),
       });
+    }
+    // POST: aranan metin ve konum adres satırına (ve olası loglara) yazılmasın.
+    if (req.method === 'POST' && url.pathname === '/v1/search') {
+      auth.limit(`search:${ip}`, 1500);
+      const { q, near } = await readJson(req);
+      const ok = Number.isFinite(near?.lat) && Number.isFinite(near?.lon) && Math.abs(near.lat) <= 90 && Math.abs(near.lon) <= 180;
+      return send(res, 200, await search(typeof q === 'string' ? q : '', ok ? near : null));
     }
     if (req.method === 'POST' && url.pathname === '/v1/routes') {
       auth.limit(`route:${ip}`, 300);

@@ -32,6 +32,7 @@ private struct Header: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
+                    if let name = model.destinationName { Text(name).font(.headline).lineLimit(1) }
                     Text(DriverFormat.duration(minutes: plan.route.durationMin)).font(.title.weight(.bold))
                     Text("\(DriverFormat.distance(km: plan.route.lengthKm)) · varış \(plan.arrival.formatted(date: .omitted, time: .shortened))")
                         .font(.body).foregroundStyle(.secondary)
