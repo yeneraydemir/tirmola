@@ -1,20 +1,29 @@
 # TırMola
 
-TIR şoförleri için sade bir iPhone uygulaması: aracın ölçülerine uygun yolu bulur, yol üstündeki TIR parkı, dinlenme tesisi ve akaryakıt duraklarını gösterir.
+TIR şoförleri için sade bir iPhone uygulaması: aracın ölçülerine uygun yolu bulur, sesli tarif eder ve yol üstündeki TIR parkı, dinlenme tesisi ve akaryakıt duraklarını gösterir.
 
-*A simple iPhone app for truck drivers in Türkiye: truck-aware routing plus the stops that are really on your way. SwiftUI, MapLibre, PMTiles, Valhalla, PostGIS. The interface and docs are in Turkish.*
+*A simple iPhone app for truck drivers in Türkiye: truck-aware routing, spoken turn-by-turn directions and the stops that are really on your way. SwiftUI, MapLibre, PMTiles, Valhalla, PostGIS. The interface and docs are in Turkish.*
 
-> **Durum: prototip.** Marmara bölgesiyle çalışır ve kendi bilgisayarınızda çalışan sunuculara bağlanır. Gerçek sürüşte yol göstermesi için kullanmayın: yükseklik ve ağırlık kısıtları OpenStreetMap'e dayanır ve eksik olabilir. Yoldaki trafik levhaları her zaman önceliklidir.
+> **Durum: prototip.** Marmara bölgesiyle çalışır ve kendi bilgisayarınızda çalışan sunuculara bağlanır. Sesli tarif simülatörde denendi, gerçek yolda denenmedi; sürüşte ona güvenmeyin: yükseklik ve ağırlık kısıtları OpenStreetMap'e dayanır ve eksik olabilir. Yoldaki trafik levhaları her zaman önceliklidir.
 
 ## Neler yapıyor
 
-- Harita, duraklar ve rota üyeliksiz kullanılır; üyelik yalnızca durak kaydetmek için istenir
-- Haritada gidilecek yere dokunulur, "Buraya git" denir; başlangıç şoförün konumudur.
-- İlçe, mahalle, köy, sanayi bölgesi, liman ve tesis arama; Türkçe harf ve küçük yazım hataları sorun olmaz
-- Yükseklik, ağırlık, uzunluk ve tehlikeli madde (ADR) bilgisine göre rota
-- "Ücretli yoldan kaçın" kesin kuraldır; ücretsiz yol yoksa bunu söyler
-- Durakları gidiş yönüne göre seçer: karşı şeritteki tesis listelenmez, "Yol üstünde" ya da "+2 km sapma" yazar
-- İndirilebilen harita paketi, gündüz ve gece görünümü
+| Ekran | Ne işe yarar |
+|---|---|
+| **Ana sayfa** | Gidilecek yer aranır ya da tek dokunuşla en yakın TIR parkı, dinlenme tesisi, akaryakıt veya mola yeri bulunur |
+| **Harita** | Duraklar türüne göre görünür |
+| **Aracım** | TIR, kamyon + römork ya da kamyon seçilir; ölçüler ve tehlikeli madde (ADR) bilgisi girilir |
+| **Yol** | Süre, uzaklık, varış saati ve yol boyunca sırayla duraklar |
+| **Sürüş** | Sesli, adım adım tarif; yoldan çıkınca yeni yol; yoldaki durağa uğrayıp devam etme |
+
+- Yol, aracın yüksekliğine, ağırlığına, uzunluğuna ve ADR bilgisine göre hesaplanır.
+- "Ücretli yoldan kaçın" kesin kuraldır; ücretsiz yol yoksa bunu söyler.
+- Duraklar gidiş yönüne göre seçilir: karşı şeritteki tesis listelenmez, sapma varsa yolu kaç km uzattığı yazar.
+- Sesli tarif ekran kilitliyken de sürecek biçimde yapılmıştır. İnternet kesilirse başlamış yolun tarifi devam eder, yeni yol hesaplanamaz.
+- Üyelik gerekmez; yalnızca durak kaydetmek için istenir.
+- Gündüz ve gece görünümü vardır. Uygulama, indirilen haritalarla birlikte telefonda 500 MB'ı geçmeyecek biçimde sınırlanmıştır.
+
+**Henüz yok:** trafik, hız sınırı ve şerit bilgisi, Marmara dışı, sokak ve kapı numarası araması, CarPlay.
 
 ## Kurulum
 
